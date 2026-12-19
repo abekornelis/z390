@@ -40,7 +40,9 @@ Stay inside the request. Do not add work the specification, the plan, or the rev
 
 The z390 skill is `.agents/skills/z390/SKILL.md` in the clone that contains this skill. That file is the reference. A personal copy is not the source. A copy in another checkout is not the source.
 
-Do not modify the product tree under review. The review reports. It does not fix the code.
+Do not modify the tracked product files under review. The review reports. It does not fix the code.
+
+A skill that generates a script writes that script to `build/` in the clone. When `build/` is absent, the skill creates `build/` and writes the script there. When that name is already in `build/`, the later write replaces the earlier file. Each parent step and each child is a separate cycle. A generated script is deleted when the parent step or the child that must run it finishes and no further re-run is needed. When that script has a flaw, it is kept, fixed, and re-run. When a child writes a generated script for the parent to run, or the parent still needs to re-run a script a child wrote, the child keeps it. The parent deletes it when the parent step that uses it finishes and no further re-run is needed. When the step that must run a generated script finishes and that script was never run, the skill writes `generated script was never run:` and the path, then deletes the script. When a delete fails, the skill writes `generated script could not be deleted:` and the path, and continues.
 
 A development version of the change on a local clone is a valid target for this review.
 
@@ -64,7 +66,9 @@ The parent merges their findings. A subagent does not see the parent conversatio
 
 Child General rules, pasted into every child prompt:
 
-Do not guess, do not assume, do not invent. A stop returns to the parent. The child does not ask the analyst. Stay inside the change at hand, except for the searches this skill names for the four-look search child and the copy child. Do not modify the product tree under review. A case that needs an IBM manual is a stop that names the book and the case. Read the material in this prompt. Return findings, stops, and notes. Do not assign a key.
+Do not guess, do not assume, do not invent. A stop returns to the parent. The child does not ask the analyst. Stay inside the change at hand, except for the searches this skill names for the four-look search child and the copy child. Do not modify the tracked product files under review. A case that needs an IBM manual is a stop that names the book and the case. Read the material in this prompt. Return findings, stops, and notes. Do not assign a key.
+
+A skill that generates a script writes that script to `build/` in the clone. When `build/` is absent, the skill creates `build/` and writes the script there. When that name is already in `build/`, the later write replaces the earlier file. Each parent step and each child is a separate cycle. A generated script is deleted when the parent step or the child that must run it finishes and no further re-run is needed. When that script has a flaw, it is kept, fixed, and re-run. When a child writes a generated script for the parent to run, or the parent still needs to re-run a script a child wrote, the child keeps it. The parent deletes it when the parent step that uses it finishes and no further re-run is needed. When the step that must run a generated script finishes and that script was never run, the skill writes `generated script was never run:` and the path, then deletes the script. When a delete fails, the skill writes `generated script could not be deleted:` and the path, and continues.
 
 The parent pastes each named section in full, including its heading.
 

@@ -2,6 +2,8 @@
 
 The groovy suite, with its bat and bash counterparts, relates to z390 product code. The files under `.agents` are the skills and scripts an LLM-based tool uses for z390. That LLM suite is disjoint from the groovy suite, from the bat and bash collections that duplicate that suite, and from the `.RT` regression facility. The two sets do not mix. `.agents/skills/z390/SKILL.md` is the reference. A rule stated there applies to this suite.
 
+A skill that generates a script writes that script to `build/` in the clone. When `build/` is absent, the skill creates `build/` and writes the script there. When that name is already in `build/`, the later write replaces the earlier file. Each parent step and each child is a separate cycle. A generated script is deleted when the parent step or the child that must run it finishes and no further re-run is needed. When that script has a flaw, it is kept, fixed, and re-run. When a child writes a generated script for the parent to run, or the parent still needs to re-run a script a child wrote, the child keeps it. The parent deletes it when the parent step that uses it finishes and no further re-run is needed. When the step that must run a generated script finishes and that script was never run, the skill writes `generated script was never run:` and the path, then deletes the script. When a delete fails, the skill writes `generated script could not be deleted:` and the path, and continues.
+
 ## Skills
 
 | Skill | Role |
