@@ -388,3 +388,57 @@ gh-stub: cmd
 gh-exit: 0
 gh-stdout: []
 gh-stderr: warn-from-gh
+
+
+name: size-missing-file
+script: z390-skill-size
+exit: 8
+stderr-contains: z390-skill-size: --file is required
+
+name: size-no-value
+script: z390-skill-size
+args: --file
+exit: 8
+stderr-contains: z390-skill-size: --file needs a value
+
+name: size-bad-arg
+script: z390-skill-size
+args: --nope
+exit: 8
+stderr-contains: z390-skill-size: bad argument: --nope
+
+name: size-unreadable
+script: z390-skill-size
+args: --file .agents/skills/z390-review/checks/files/size-missing.txt
+exit: 8
+stderr-contains: .agents/skills/z390-review/checks/files/size-missing.txt: cannot be read
+
+name: size-pass
+script: z390-skill-size
+args: --file .agents/skills/z390-review/checks/files/size-pass.txt
+exit: 0
+stdout: .agents/skills/z390-review/checks/files/size-pass.txt: passes size check
+
+name: size-lines
+script: z390-skill-size
+args: --file .agents/skills/z390-review/checks/files/size-lines.txt
+exit: 0
+stdout: .agents/skills/z390-review/checks/files/size-lines.txt: fails size check
+
+name: size-chars
+script: z390-skill-size
+args: --file .agents/skills/z390-review/checks/files/size-chars.txt
+exit: 0
+stdout: .agents/skills/z390-review/checks/files/size-chars.txt: fails size check
+
+name: size-both
+script: z390-skill-size
+args: --file .agents/skills/z390-review/checks/files/size-both.txt
+exit: 0
+stdout: .agents/skills/z390-review/checks/files/size-both.txt: fails size check
+
+name: size-spaces
+script: z390-skill-size
+args: --file .agents/skills/z390-review/checks/files/size-spaces.txt
+exit: 0
+stdout: .agents/skills/z390-review/checks/files/size-spaces.txt: fails size check
