@@ -146,6 +146,8 @@ A Java message the change adds, changes, or removes is recorded as the z390 skil
 
 There must be a test case proving the defect (before the code is changed) and proving the fix (after the code has been changed). The test case must be added to the groovy, bat, and bash frameworks. The test case must be set up to cause the test to fail if a regression ever occurs.
 
+A change to the build suite does not require a test case. The z390 skill names that suite and records that the build is tested by running a build on GitHub, or locally, initiated by the user. A change to the z390 test suite in the groovy, bat, or bash variant does not require a test case. The test frameworks are validated only as needed, and only for the modification at hand. A missing test case for an exempt build-suite change or an exempt test-suite change does not fail this lens.
+
 A zCICS test, including a sequential-terminal test, belongs in the groovy, bat, and bash frameworks. How a sequential terminal runs is in `doc/contributing/contribute_cics.md` and `doc/contributing/cics_regression_testing.md`. A zCICS test that is absent from one of the three frameworks fails this lens.
 
 The groovy test must show which case failed. When the defect is reported by a message, the test must check that message text. When the defect shows up in an output file, the test must compare that file with a reference file, as the z390 skill defines a saved result. A test that checks only the return code fails this lens in those cases. A compare that treats a line the z390 skill excludes from the result as part of the result fails it too. Judge this on the groovy test only.
