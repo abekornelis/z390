@@ -247,7 +247,7 @@ Most scripts in the z390 environment are available as both bash and bat/PowerShe
 
 A development tool, whether LLM-based or not, makes the same assumption. z390 provides scripts for both flavours. When the chosen flavour cannot run, the tool fails. The user decides how to resolve that situation.
 
-Inspect `version.txt` in the clone. When that line ends with CRLF, run the PowerShell version of the script. When that line ends with LF, run the bash version. When the line ends with neither CRLF nor LF, or `version.txt` cannot be read, fail and do not choose a flavour. Start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. Start the bash script with `bash`. When the chosen interpreter cannot be started, fail. Do not try the other flavour. A failed script does not imply that the other flavour should be tried. Once the script has started, its result stands.
+Inspect `version.txt` in the clone. When that line ends with CRLF, run the Windows version of the script: the PowerShell file when the Windows member is PowerShell, or the `.BAT` file when the Windows member is a `.BAT`. When that line ends with LF, run the bash version. When the line ends with neither CRLF nor LF, or `version.txt` cannot be read, fail and do not choose a flavour. Start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. Invoke a selected `.BAT` file itself. Start the bash script with `bash`. When the chosen interpreter or the chosen `.BAT` cannot be started, fail. Do not try the other flavour. A failed script does not imply that the other flavour should be tried. Once the script has started, its result stands.
 
 For an LLM-based tool, a deterministic script is preferred when the step can be scripted. The model does only the work that cannot reasonably be scripted.
 
@@ -318,9 +318,9 @@ Groovy scripts that define the full automated regression test suite live under:
 
 (On Windows the same path uses backslashes: `z390test\src\test\groovy\org\z390\test`.)
 
-The bat and bash test collections duplicate the groovy suite.
+The groovy suite, with its bat and bash counterparts, relates to z390 product code. The bat and bash test collections duplicate the groovy suite.
 
-The regression test requirement applies to the z390 codebase. Scripts associated with an LLM-based tool have their own regression suite. It is separate from the groovy suite under `z390test/`, from the bat and bash collections that duplicate that suite, and from the `.RT` facility.
+The LLM-based tooling under `.agents` has its own regression suite. That suite is disjoint from the groovy suite, from the bat and bash collections that duplicate that suite, and from the `.RT` facility. The two sets do not mix. The regression test requirement for product code uses the groovy, bat, and bash frameworks. A change to the LLM-based tooling uses the LLM suite.
 
 The suite is implemented alongside the scripts. One runner pair serves every such script: `.agents/skills/checks/run.sh` and `.agents/skills/checks/run.ps1`. They stay the runner pair. Each script has one `checks` directory. The runner takes that directory. A new deterministic script has a bash file and a PowerShell file. Its cases go in that skill's `checks` directory. A new script adds cases. It does not add a runner. `runchecks.sh` and `runchecks.ps1` are the umbrella that runs every checks directory and have no cases of their own.
 

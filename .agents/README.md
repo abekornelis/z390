@@ -1,8 +1,6 @@
 # LLM tools
 
-The files under `.agents` are the skills and scripts an LLM-based tool uses for z390. `.agents/skills/z390/SKILL.md` is the reference. A rule stated there applies to this suite.
-
-These scripts are separate from the groovy suite under `z390test/` and from the bat and bash collections that duplicate that suite. They are separate from the `.RT` regression facility.
+The groovy suite, with its bat and bash counterparts, relates to z390 product code. The files under `.agents` are the skills and scripts an LLM-based tool uses for z390. That LLM suite is disjoint from the groovy suite, from the bat and bash collections that duplicate that suite, and from the `.RT` regression facility. The two sets do not mix. `.agents/skills/z390/SKILL.md` is the reference. A rule stated there applies to this suite.
 
 ## Skills
 
@@ -27,7 +25,7 @@ A step that can be scripted is a script. The model does the work that cannot be 
 | `z390-findings-manager.sh`, `z390-findings-manager.ps1` | `skills/z390-review/scripts` |
 | `z390-diff-prep.sh`, `z390-diff-prep.ps1` | `skills/z390-review/scripts` |
 
-Inspect `version.txt` in the clone. When that line ends with CRLF, run the PowerShell version of the script. When that line ends with LF, run the bash version. When the line ends with neither CRLF nor LF, or `version.txt` cannot be read, fail and do not choose a flavour. Start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. Start the bash script with `bash`. When the chosen interpreter cannot be started, fail. Do not try the other flavour. A failed script does not imply that the other flavour should be tried. Once the script has started, its result stands.
+Inspect `version.txt` in the clone. When that line ends with CRLF, run the Windows version of the script: the PowerShell file when the Windows member is PowerShell, or the `.BAT` file when the Windows member is a `.BAT`. When that line ends with LF, run the bash version. When the line ends with neither CRLF nor LF, or `version.txt` cannot be read, fail and do not choose a flavour. Start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. Invoke a selected `.BAT` file itself. Start the bash script with `bash`. When the chosen interpreter or the chosen `.BAT` cannot be started, fail. Do not try the other flavour. A failed script does not imply that the other flavour should be tried. Once the script has started, its result stands.
 
 Bash arguments are case-sensitive. PowerShell arguments are case-insensitive. `tron` and `troff` are PowerShell trace switches. Bash does not implement them.
 
