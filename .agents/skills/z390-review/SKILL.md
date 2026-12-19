@@ -162,7 +162,7 @@ A bash runner under `set -e` accepts an expected status as the z390 skill descri
 
 A groovy test that needs a later stage after a warning reckons with the temporary helper stop the z390 skill records. A test that expects a code other than the one that stop records fails this lens.
 
-A test of a message the change adds or changes expects the return code the z390 skill pairs with that message's severity letter.
+A test of a Java message the change adds or changes expects the return code the z390 skill pairs with that message's severity letter. A test of a message from other code expects the return code for that error in the z390 skill.
 
 A groovy path follows the path rule in the z390 skill. A path that breaks it fails this lens. Judge this on the groovy test.
 

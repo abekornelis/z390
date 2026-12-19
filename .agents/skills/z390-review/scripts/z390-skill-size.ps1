@@ -1,15 +1,19 @@
 # Report whether one file is under the SKILL.md size limits.
-# The path is relative to the clone root derived from this script.
+# A relative path is joined to the clone root derived from this script.
+# An absolute path is normalized as given.
 # Input is --file PATH. tron and troff turn tracing on and off.
 # Switches are case-insensitive. A pass writes PATH: passes size check
 # and exits 0. A fail writes PATH: fails size check and exits 0. An
-# unreadable path writes PATH: cannot be read on stderr and exits 8.
+# unreadable path writes z390-skill-size: PATH: cannot be read on stderr
+# and exits 8. A normalized path outside the clone writes
+# z390-skill-size: Invalid argument: file does not qualify and exits 8.
 # A missing --file writes z390-skill-size: --file is required on stderr
 # and exits 8. --file with no value writes z390-skill-size: --file needs
 # a value. An unusable argument writes z390-skill-size: bad argument: ARG.
 # It reads the named file. It does not change the caller's directory.
-# It counts non-empty lines and the characters on those lines, then
-# writes the pass line or the fail line.
+# It normalizes --file, rejects a path outside the clone, then counts
+# non-empty lines and the characters on those lines, and writes the pass
+# line or the fail line.
 
 # ErrorActionPreference stops the script on an error.
 $ErrorActionPreference = 'Stop'
@@ -72,15 +76,27 @@ if ($fileArg.Length -eq 0) { Fail-Run '--file is required' }
 # Directory of this script, then the clone root four levels above it.
 $scriptDir = Split-Path -Parent $PSCommandPath
 $cloneRoot = (Resolve-Path (Join-Path $scriptDir '..\..\..\..')).Path
-$target = Join-Path $cloneRoot ($fileArg -replace '/','\')
+# Normalize an absolute --file as given. Join a relative --file to the clone root, then normalize.
+if ([IO.Path]::IsPathRooted($fileArg)) {
+    $target = [IO.Path]::GetFullPath($fileArg)
+} else {
+    $target = [IO.Path]::GetFullPath((Join-Path $cloneRoot ($fileArg -replace '/','\')))
+}
+# rootFull is the normalized clone root. prefix is that root with a trailing separator.
+$rootFull = [IO.Path]::GetFullPath($cloneRoot)
+$prefix = $rootFull.TrimEnd('\') + '\'
+if (-not ($target.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -or ($target.TrimEnd('\') -eq $rootFull.TrimEnd('\')))) {
+    Fail-Run 'Invalid argument: file does not qualify'
+}
 Trace-Run $target
 
 if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
-    [Console]::Error.WriteLine("${fileArg}: cannot be read")
+    [Console]::Error.WriteLine("z390-skill-size: ${fileArg}: cannot be read")
     exit 8
 }
 
 # Non-empty line count and character count of those lines.
+# text is the file content after line endings are folded to LF.
 $text = [IO.File]::ReadAllText($target)
 $text = $text.Replace("`r`n", "`n").Replace("`r", "`n")
 if ($text.EndsWith("`n")) {
@@ -89,6 +105,7 @@ if ($text.EndsWith("`n")) {
 $lines = 0
 $chars = 0
 if ($text.Length -gt 0) {
+    # line is one folded line of text.
     foreach ($line in $text.Split("`n")) {
         if ($line.Length -gt 0) {
             $lines++

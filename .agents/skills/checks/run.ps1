@@ -104,6 +104,7 @@ rem It writes args, types out and err, and exits with the code in code.
 >"%~dp0args" echo(%*
 type "%~dp0out"
 type "%~dp0err" 1>&2
+rem Z390CODE is the prepared exit code read from the code file.
 set /p Z390CODE=<"%~dp0code"
 echo %Z390CODE%| findstr /r "^[0-9][0-9]*$" >nul || exit /b 1
 exit /b %Z390CODE%
@@ -210,7 +211,8 @@ function Test-PathLeaves {
 
 # Start one case script and capture its streams.
 # Input is ScriptPath, ArgList, OutFile, ErrFile, Feed, WorkDir, and
-# ChildPath. Output is the process exit code. It writes OutFile and ErrFile.
+# ChildPath. It starts $script:HostExe. Output is the process exit code.
+# It writes OutFile and ErrFile.
 # When Feed is set it reads that file into the process and restores the
 # console input encoding. It has no other side effects.
 # Locals are psi, parts, a, oldInput, proc, outTask, errTask, bytes, and utf8.
@@ -380,8 +382,8 @@ function Write-PathSections {
 
 # Run every case and remove the work directory.
 # Input is none. Output is the PASS and FAIL lines. It reads cases.txt and
-# fixtures.txt, writes files under work, and removes work. It has no other
-# side effects.
+# fixtures.txt, writes files under work, removes work, and increments
+# $seen and $failed. It has no other side effects.
 # It reads the cases, writes path sections, runs each case, then removes work.
 try {
     # caseFile is cases.txt. cases is the list of field maps.

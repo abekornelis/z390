@@ -100,7 +100,8 @@ foreach ($dir in $dirs) {
 }
 
 # Run one selftest catalog and require exit 8 plus the expect.txt lines.
-# Input is Dir, a checks directory. Output is none on success. A mismatch
+# Input is Dir, a checks directory. It starts the runner with $hostExe and
+# $runner. Output is none on success. A mismatch
 # writes z390-runchecks: on stderr and exits 8. It writes and deletes two
 # temporary files for the runner's stdout and stderr.
 # Locals are outFile, errFile, proc, outText, errText, raw, line, mark,
@@ -151,7 +152,8 @@ foreach ($dir in $catalogs) { Test-Catalog $dir }
 
 # Run the trace selftest and require the trace line to be present or absent.
 # Input is TraceArgs, the runner arguments, and WantTrace, whether the
-# trace line must appear. Output is none on success. A wrong exit or a
+# trace line must appear. It starts the runner with $hostExe and $runner.
+# Output is none on success. A wrong exit or a
 # wrong trace line writes z390-runchecks: on stderr and exits 8. It writes
 # and deletes two temporary files.
 # Locals are outFile, errFile, proc, errText, and has.

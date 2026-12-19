@@ -202,9 +202,11 @@ When code hits an error, it issues an error message. This applies to assembler, 
 
 In assembler and macros, that message is an MNOTE. Each error condition has its own MNOTE text. A condition is not skipped with no MNOTE.
 
-A message from a z390 component starts with the component name and a severity letter. `MZ390E error nnn (file/line) text` is the form. The name is the component, such as MZ390, AZ390, LZ390, EZ390, or TZ390. The letter is I, W, or E. The error number occupies three positions. The location is the source file and line.
+A message from Java starts with the component name and a severity letter. `MZ390E error nnn (file/line) text` is the form. The name is the component, such as MZ390, AZ390, LZ390, EZ390, or TZ390. The letter is I, W, or E. The error number occupies three positions. The location is the source file and line.
 
-I is informational and the return code is 0. W is a warning and the return code is 4. E is an error and the return code is 8. What those codes do is in the return-code section. The code base does not follow this for every existing message. A message that is added or changed follows it.
+I is informational and the return code is 0. W is a warning and the return code is 4. E is an error and the return code is 8. What those codes do is in the return-code section. The Java code base does not follow this for every existing message. A Java message that is added or changed follows it.
+
+A message from other code names the program or script that reports the issue.
 
 A Java message that is added, changed, or removed is recorded in `doc/user_guide/z390/z390_messages.md`. The Java source is the authority for the text. The inventory stays in step with that source.
 

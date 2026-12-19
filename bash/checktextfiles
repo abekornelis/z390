@@ -30,7 +30,7 @@
 #
 # Exit 0 when nothing was reported, 1 when a control byte, a missing line
 # ending, an unreadable path, or a git failure was reported, 2 when this
-# directory is not a checkout with .gitattributes, or when an argument is
+# directory is not a checkout with .gitattributes, 8 when an argument is
 # not *All or *Changed.
 #
 # Requires bash 3.2 or newer, plus git, od, awk, and sort. od reads every
@@ -138,8 +138,9 @@ is_plain_text() {
 }
 
 # Collect the *Changed file list into entries and paths.
-# Input is none. Output is none. It writes $tmp/entries and $tmp/paths.
-# It reads git and the working tree. It has no other side effects.
+# Input is none. Output is none. It writes $tmp/entries, $tmp/paths,
+# $tmp/status, $tmp/status.err, $tmp/changed, $tmp/changed.raw,
+# $tmp/ls-one, and $tmp/ls-one.err. It reads git and the working tree.
 # path is one changed or untracked path. mode is its tracked mode, or
 # 100644 for an untracked regular file. record is the ls-files line for a
 # tracked path. line is one porcelain status record.
@@ -216,13 +217,13 @@ if [ "$#" -eq 1 ]; then
             scope=$1
             ;;
         *)
-            echo "usage: bash/checktextfiles [*All|*Changed]" >&2
-            exit 2
+            echo "checktextfiles: usage: bash/checktextfiles [*All|*Changed]" >&2
+            exit 8
             ;;
     esac
 elif [ "$#" -gt 1 ]; then
-    echo "usage: bash/checktextfiles [*All|*Changed]" >&2
-    exit 2
+    echo "checktextfiles: usage: bash/checktextfiles [*All|*Changed]" >&2
+    exit 8
 fi
 
 if [ "$scope" = '*Changed' ]; then
@@ -238,6 +239,7 @@ else
     fi
 
     # ls-files -s -z records are "<mode> <object> <stage>\t<path>\0".
+    # record is one ls-files record. mode is its first word. path is the text after the tab.
     while IFS= read -r -d '' record || [ -n "$record" ]; do
         if [ -z "$record" ]; then
             continue
@@ -421,7 +423,7 @@ while [ "$have_entry" -eq 1 ]; do
         }
     ' > "$tmp/scan"
     then
-        # rc is git's exit status. detail is its stderr on one line.
+        # detail is od's stderr on one line.
         detail=$(tr '\n' ' ' < "$tmp/od.err" | sed 's/[[:space:]]*$//')
         printf '%s\n' "$epath: ${detail:-cannot read file}" >> "$tmp/unreadable"
     else

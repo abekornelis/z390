@@ -252,7 +252,8 @@ function Assert-JsonText {
     # Read one JSON string.
     # Input is none. $script:ji is at the opening quote. Output is the
     # decoded text. It advances $script:ji past the closing quote. Invalid
-    # JSON calls Fail-Run, which exits 8. It has no other side effects.
+    # JSON, a disallowed byte, and the \b escape call Fail-Run, which
+    # exits 8. It has no other side effects.
     # Local sb collects the text. Local c is one character. Local e is an
     # escape. Local hex and code decode one \u escape.
     # It steps past the opening quote, then copies characters and decodes
@@ -313,7 +314,8 @@ function Assert-JsonText {
     # Read one item object and append it to the store lists.
     # Input is Name. $script:ji is at the opening brace. Output is none. It
     # appends the name, value, and default flag, and advances $script:ji past
-    # the object. A missing value or invalid JSON calls Fail-Run, which
+    # the object. A missing value, a non-string value, a non-boolean default,
+    # an unexpected member, or invalid JSON calls Fail-Run, which
     # exits 8. It has no other side effects.
     # Locals are seen, seenValue, seenDefault, entryValue, entryDefault, key,
     # and c. A missing default is stored as false.

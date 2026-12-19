@@ -411,7 +411,7 @@ name: size-unreadable
 script: z390-skill-size
 args: --file .agents/skills/z390-review/checks/files/size-missing.txt
 exit: 8
-stderr-contains: .agents/skills/z390-review/checks/files/size-missing.txt: cannot be read
+stderr-contains: z390-skill-size: .agents/skills/z390-review/checks/files/size-missing.txt: cannot be read
 
 name: size-pass
 script: z390-skill-size
@@ -442,3 +442,9 @@ script: z390-skill-size
 args: --file .agents/skills/z390-review/checks/files/size-spaces.txt
 exit: 0
 stdout: .agents/skills/z390-review/checks/files/size-spaces.txt: fails size check
+
+name: size-leaves
+script: z390-skill-size
+args: --file ../outside-size.txt
+exit: 8
+stderr-contains: z390-skill-size: Invalid argument: file does not qualify

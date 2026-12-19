@@ -383,7 +383,8 @@ name_index() {
 # Input is the item name in $1. It reads json from json_i, at the opening
 # brace. Output is none. It appends the name, value, and default flag to
 # item_names, item_values, and item_defaults, and advances json_i past the
-# object. A missing value, a duplicate name, or invalid JSON calls fail,
+# object. A missing value, a non-string value, a non-boolean default,
+# an unexpected member, a duplicate name, or invalid JSON calls fail,
 # which exits 8. It has no other side effects.
 # Locals are name, key, seen_value, seen_default, val, def, and existing.
 # A missing default is stored as false.

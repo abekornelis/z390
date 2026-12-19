@@ -29,7 +29,7 @@
 #
 # Exit 0 when nothing was reported, 1 when a control byte, a missing line
 # ending, an unreadable path, or a git failure was reported, 2 when this
-# directory is not a checkout with .gitattributes, or when an argument is
+# directory is not a checkout with .gitattributes, 8 when an argument is
 # not *All or *Changed.
 
 [CmdletBinding()]
@@ -274,41 +274,100 @@ function Invoke-GitRaw {
     }
 }
 
-# Get-ChangedFiles
-#   in:      repo path.
+# Get-FileEntries
+#   in:      Repo, the checkout path. Scope, *All or *Changed.
 #   out:     list of { Mode, Path, PathBytes }, as one pipeline object.
-#   purpose: files changed since HEAD, plus untracked files that are not gitignored.
-#   flow:    git status --porcelain -uall. Each record yields one path. A rename
-#            keeps the new name. Skip a path that is not an existing file. A
-#            tracked path keeps its ls-files mode. An untracked regular file is
-#            kept with mode 100644. It reads git and the working tree. It has no
-#            other side effects.
-function Get-ChangedFiles([string]$Repo) {
+#            A ls-files record with no tab writes
+#            git ls-files returned a record without a path and exits 1.
+#   purpose: *All returns tracked index entries. *Changed returns files
+#            changed since HEAD, plus untracked files that are not gitignored.
+#   flow:    *All reads git ls-files -s -z. *Changed reads
+#            git status --porcelain -uall, then git ls-files -s -z -- for
+#            each remaining path. Both scopes parse each ls-files record as
+#            mode object stage, tab, path. A *Changed rename keeps the new
+#            name. A *Changed path that is not an existing file is skipped.
+#            An untracked regular file is kept with mode 100644. It reads
+#            git and the working tree. It has no other side effects.
+function Get-FileEntries([string]$Repo, [string]$Scope) {
+    # entries is the result list of Mode, Path, and PathBytes.
     $entries = New-Object System.Collections.Generic.List[object]
-    # seen keeps each path once. names is the porcelain path list.
-    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
-    $names = New-Object System.Collections.Generic.List[string]
-    # statusText is the porcelain listing, split into lines.
-    $statusRaw = Invoke-GitRaw -Repo $Repo -GitArgs @('status', '--porcelain', '-uall')
-    $statusText = [System.Text.Encoding]::UTF8.GetString($statusRaw)
-    foreach ($line in ($statusText -split '\r?\n')) {
-        if ([string]::IsNullOrEmpty($line) -or $line.Length -lt 4) { continue }
-        $path = $line.Substring(3) -replace '\\', '/'
-        $arrow = $path.LastIndexOf(' -> ')
-        if ($arrow -ge 0) {
-            $path = $path.Substring($arrow + 4)
+    if ($Scope -eq '*Changed') {
+        # seen keeps each path once. names is the porcelain path list.
+        $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+        $names = New-Object System.Collections.Generic.List[string]
+        # statusRaw is the porcelain listing. statusText is that listing as text.
+        $statusRaw = Invoke-GitRaw -Repo $Repo -GitArgs @('status', '--porcelain', '-uall')
+        $statusText = [System.Text.Encoding]::UTF8.GetString($statusRaw)
+        # line is one porcelain status record.
+        foreach ($line in ($statusText -split '\r?\n')) {
+            if ([string]::IsNullOrEmpty($line) -or $line.Length -lt 4) { continue }
+            # path is the porcelain path. arrow is the rename separator, when present.
+            $path = $line.Substring(3) -replace '\\', '/'
+            $arrow = $path.LastIndexOf(' -> ')
+            if ($arrow -ge 0) {
+                $path = $path.Substring($arrow + 4)
+            }
+            if ([string]::IsNullOrEmpty($path)) { continue }
+            if ($seen.Add($path)) { $names.Add($path) }
         }
-        if ([string]::IsNullOrEmpty($path)) { continue }
-        if ($seen.Add($path)) { $names.Add($path) }
-    }
-    foreach ($path in $names) {
-        $full = Join-Path $Repo ($path -replace '/', '\')
-        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
-        $raw = Invoke-GitRaw -Repo $Repo -GitArgs @('ls-files', '-s', '-z', '--', $path)
-        $mode = $null
-        $pathBytes = [System.Text.Encoding]::UTF8.GetBytes($path)
+        foreach ($path in $names) {
+            # full is the working-tree path used to test that the file still exists.
+            $full = Join-Path $Repo ($path -replace '/', '\')
+            if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
+            # raw is the ls-files -s -z output for this path.
+            $raw = Invoke-GitRaw -Repo $Repo -GitArgs @('ls-files', '-s', '-z', '--', $path)
+            # mode is the tracked mode, or 100644 when the path is untracked.
+            $mode = $null
+            # pathBytes is the raw path, starting from the porcelain path.
+            $pathBytes = [System.Text.Encoding]::UTF8.GetBytes($path)
+            # record is one ls-files record.
+            foreach ($record in (Split-OnNul -Data $raw)) {
+                if ($record.Length -eq 0) { continue }
+                # tab is the index of the tab between metadata and path. i walks the record.
+                $tab = -1
+                for ($i = 0; $i -lt $record.Length; $i++) {
+                    if ($record[$i] -eq 9) {
+                        $tab = $i
+                        break
+                    }
+                }
+                if ($tab -lt 0) {
+                    Write-Err 'git ls-files returned a record without a path'
+                    exit 1
+                }
+                # metaLen is the metadata length. metaBytes is that metadata.
+                $metaLen = $tab
+                $metaBytes = New-Object byte[] $metaLen
+                if ($metaLen -gt 0) {
+                    [Array]::Copy($record, 0, $metaBytes, 0, $metaLen)
+                }
+                # pathLen is the path length after the tab.
+                $pathLen = $record.Length - $tab - 1
+                $pathBytes = New-Object byte[] $pathLen
+                if ($pathLen -gt 0) {
+                    [Array]::Copy($record, $tab + 1, $pathBytes, 0, $pathLen)
+                }
+                $mode = ((Convert-GitText $metaBytes) -split ' ', 2)[0]
+                $path = Convert-GitText $pathBytes
+            }
+            if ($null -eq $mode) {
+                $mode = '100644'
+            }
+            $entries.Add([pscustomobject]@{
+                Mode      = $mode
+                Path      = $path
+                PathBytes = $pathBytes
+            })
+        }
+    } else {
+        # raw is the ls-files -s -z listing of every tracked path.
+        $raw = Invoke-GitRaw -Repo $Repo -GitArgs @('ls-files', '-s', '-z')
+        # record is one ls-files record.
         foreach ($record in (Split-OnNul -Data $raw)) {
-            if ($record.Length -eq 0) { continue }
+            if ($record.Length -eq 0) {
+                continue
+            }
+            # tab is the index of the tab between metadata and path. i walks the record.
             $tab = -1
             for ($i = 0; $i -lt $record.Length; $i++) {
                 if ($record[$i] -eq 9) {
@@ -320,71 +379,26 @@ function Get-ChangedFiles([string]$Repo) {
                 Write-Err 'git ls-files returned a record without a path'
                 exit 1
             }
+            # metaLen is the metadata length. metaBytes is that metadata.
             $metaLen = $tab
             $metaBytes = New-Object byte[] $metaLen
             if ($metaLen -gt 0) {
                 [Array]::Copy($record, 0, $metaBytes, 0, $metaLen)
             }
+            # pathLen is the path length after the tab. pathBytes is that path.
             $pathLen = $record.Length - $tab - 1
             $pathBytes = New-Object byte[] $pathLen
             if ($pathLen -gt 0) {
                 [Array]::Copy($record, $tab + 1, $pathBytes, 0, $pathLen)
             }
+            # mode is the first word of the metadata.
             $mode = ((Convert-GitText $metaBytes) -split ' ', 2)[0]
-            $path = Convert-GitText $pathBytes
+            $entries.Add([pscustomobject]@{
+                Mode      = $mode
+                Path      = (Convert-GitText $pathBytes)
+                PathBytes = $pathBytes
+            })
         }
-        if ($null -eq $mode) {
-            $mode = '100644'
-        }
-        $entries.Add([pscustomobject]@{
-            Mode      = $mode
-            Path      = $path
-            PathBytes = $pathBytes
-        })
-    }
-    return ,$entries
-}
-
-# Get-TrackedFiles
-#   in:      repo path.
-#   out:     list of { Mode, Path, PathBytes }, as one pipeline object.
-#   purpose: tracked index entries. Mode lets the caller skip non-files.
-#   flow:    git ls-files -s -z. Each record is "mode object stage\tpath".
-#            Mode is the first word. PathBytes stay raw for check-attr stdin.
-function Get-TrackedFiles([string]$Repo) {
-    $raw = Invoke-GitRaw -Repo $Repo -GitArgs @('ls-files', '-s', '-z')
-    $entries = New-Object System.Collections.Generic.List[object]
-    foreach ($record in (Split-OnNul -Data $raw)) {
-        if ($record.Length -eq 0) {
-            continue
-        }
-        $tab = -1
-        for ($i = 0; $i -lt $record.Length; $i++) {
-            if ($record[$i] -eq 9) {
-                $tab = $i
-                break
-            }
-        }
-        if ($tab -lt 0) {
-            Write-Err 'git ls-files returned a record without a path'
-            exit 1
-        }
-        $metaLen = $tab
-        $metaBytes = New-Object byte[] $metaLen
-        if ($metaLen -gt 0) {
-            [Array]::Copy($record, 0, $metaBytes, 0, $metaLen)
-        }
-        $pathLen = $record.Length - $tab - 1
-        $pathBytes = New-Object byte[] $pathLen
-        if ($pathLen -gt 0) {
-            [Array]::Copy($record, $tab + 1, $pathBytes, 0, $pathLen)
-        }
-        $mode = ((Convert-GitText $metaBytes) -split ' ', 2)[0]
-        $entries.Add([pscustomobject]@{
-            Mode      = $mode
-            Path      = (Convert-GitText $pathBytes)
-            PathBytes = $pathBytes
-        })
     }
     return ,$entries
 }
@@ -473,19 +487,15 @@ if ($null -ne $Arg -and $Arg.Count -eq 1) {
     if ($Arg[0] -eq '*All' -or $Arg[0] -eq '*Changed') {
         $scope = $Arg[0]
     } else {
-        Write-Err 'usage: powershell -NoProfile -ExecutionPolicy Bypass -File bat\CheckTextFiles.PS1 [*All|*Changed]'
-        exit 2
+        Write-Err 'CheckTextFiles.PS1: usage: powershell -NoProfile -ExecutionPolicy Bypass -File bat\CheckTextFiles.PS1 [*All|*Changed]'
+        exit 8
     }
 } elseif ($null -ne $Arg -and $Arg.Count -gt 1) {
-    Write-Err 'usage: powershell -NoProfile -ExecutionPolicy Bypass -File bat\CheckTextFiles.PS1 [*All|*Changed]'
-    exit 2
+    Write-Err 'CheckTextFiles.PS1: usage: powershell -NoProfile -ExecutionPolicy Bypass -File bat\CheckTextFiles.PS1 [*All|*Changed]'
+    exit 8
 }
 
-if ($scope -eq '*Changed') {
-    $entries = Get-ChangedFiles -Repo $repo
-} else {
-    $entries = Get-TrackedFiles -Repo $repo
-}
+$entries = Get-FileEntries -Repo $repo -Scope $scope
 $attrsByPath = Get-AttributeMap -Repo $repo -Entries $entries
 
 $controlHits = New-Object System.Collections.Generic.List[object]
