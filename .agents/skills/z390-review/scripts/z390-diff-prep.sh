@@ -120,37 +120,47 @@ classify() {
 # file_path, the hunk arrays, and the added and deleted arrays. It has no
 # other side effects.
 # Locals are line, path, hdr, plus, start, count, slot, in_hunk, new_line,
-# and current_hunk. slot is the current file, or -1 when the file is dropped.
-# A diff header resets the file. A +++ line opens a file or continues a hunk.
-# A hunk header records the new-file range. Added, deleted, and context lines
-# advance the new-file line number.
+# current_hunk, dropped, and state. slot is the current kept file, or -1
+# when the file is dropped. dropped is 1 while the current section is left
+# out. state is BetweenFiles, AfterDiff, AfterOld, InFile, or InHunk.
+# A diff header waits for the --- line. A +++ line after --- opens a file.
+# A later +++ line is content. A hunk header records the new-file range.
+# Added, deleted, and context lines advance the new-file line number.
 parse_diff() {
   local line path hdr plus start count slot=-1 in_hunk=0 new_line=0 current_hunk=-1
+  local dropped=0 state=BetweenFiles
   while IFS= read -r line || [ -n "$line" ]; do
     line=${line%$'\r'}
     case "$line" in
-      # A new file header clears the file and the hunk until a +++ line names one.
+      # A new file header clears the file and waits for the --- line.
       'diff --git '*)
         slot=-1
         in_hunk=0
         current_hunk=-1
+        dropped=0
+        state=AfterDiff
+        continue
         ;;
-      # Inside a hunk this is an added line. Outside a hunk it names the new file, after the b/ prefix.
-      '+++ '*)
-        if [ "$in_hunk" -eq 1 ]; then
-          if [ "$current_hunk" -ge 0 ]; then
-            add_slot+=("$slot")
-            add_hunk+=("$current_hunk")
-            add_line+=("$new_line")
-            add_text+=("${line#+}")
-            new_line=$((new_line + 1))
-          fi
-        else
+    esac
+    # After diff --git, ignore index and mode lines until the --- line.
+    if [ "$state" = AfterDiff ]; then
+      case "$line" in
+        '--- '*) state=AfterOld ;;
+      esac
+      continue
+    fi
+    # A +++ line after --- names the new file. Later +++ lines are content.
+    if [ "$state" = AfterOld ]; then
+      case "$line" in
+        '+++ '*)
           path=${line#+++ }
           path=${path%%$'\t'*}
+          state=InFile
+          in_hunk=0
+          current_hunk=-1
           if [ "$path" = "/dev/null" ]; then
             slot=-1
-            in_hunk=0
+            dropped=1
             continue
           fi
           case "$path" in
@@ -158,18 +168,26 @@ parse_diff() {
           esac
           if drop_path "$path"; then
             slot=-1
-            in_hunk=0
+            dropped=1
             continue
           fi
+          dropped=0
           file_path+=("$path")
           slot=$((${#file_path[@]} - 1))
-          in_hunk=0
-          current_hunk=-1
-        fi
-        ;;
+          ;;
+      esac
+      continue
+    fi
+    if [ "$state" != InFile ] && [ "$state" != InHunk ]; then
+      continue
+    fi
+    case "$line" in
       # Record the new-file start and count, and start numbering added lines at that start.
       '@@ '*)
-        if [ "$slot" -lt 0 ]; then
+        if [ "$dropped" -eq 1 ] || [ "$slot" -lt 0 ]; then
+          current_hunk=-1
+          in_hunk=1
+          state=InHunk
           continue
         fi
         hdr=${line#@@ }
@@ -189,6 +207,7 @@ parse_diff() {
           ''|*[!0-9]*)
             in_hunk=0
             current_hunk=-1
+            state=InFile
             continue
             ;;
         esac
@@ -196,6 +215,7 @@ parse_diff() {
           ''|*[!0-9]*)
             in_hunk=0
             current_hunk=-1
+            state=InFile
             continue
             ;;
         esac
@@ -205,10 +225,11 @@ parse_diff() {
         current_hunk=$((${#hunk_slot[@]} - 1))
         new_line=$start
         in_hunk=1
+        state=InHunk
         ;;
       # An added line is stored and advances the new-file line. A deleted line is stored and does not.
       '+'* )
-        if [ "$in_hunk" -ne 1 ] || [ "$current_hunk" -lt 0 ]; then
+        if [ "$dropped" -eq 1 ] || [ "$in_hunk" -ne 1 ] || [ "$current_hunk" -lt 0 ]; then
           continue
         fi
         add_slot+=("$slot")
@@ -218,7 +239,7 @@ parse_diff() {
         new_line=$((new_line + 1))
         ;;
       '-'*)
-        if [ "$in_hunk" -ne 1 ] || [ "$current_hunk" -lt 0 ]; then
+        if [ "$dropped" -eq 1 ] || [ "$in_hunk" -ne 1 ] || [ "$current_hunk" -lt 0 ]; then
           continue
         fi
         del_slot+=("$slot")
@@ -229,7 +250,7 @@ parse_diff() {
       '')
         ;;
       *)
-        if [ "$in_hunk" -eq 1 ]; then
+        if [ "$dropped" -eq 0 ] && [ "$in_hunk" -eq 1 ]; then
           new_line=$((new_line + 1))
         fi
         ;;

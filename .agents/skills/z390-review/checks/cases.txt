@@ -252,6 +252,14 @@ diff-file: plus.diff
 exit: 0
 stdout-contains: ++ marker
 
+name: drop-plus
+script: z390-diff-prep
+diff-file: drop-plus.diff
+exit: 0
+stdout-contains: file: files/plus.txt
+stdout-contains: ++ marker
+stdout-lacks: file: marker
+
 name: ps-case
 script: z390-findings-manager
 args: --REPO owner/repo --PR 1

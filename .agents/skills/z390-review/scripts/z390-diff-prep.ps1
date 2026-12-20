@@ -10,8 +10,9 @@
 # the caller's directory. It writes no temporary files.
 # It records each changed file and its added and deleted lines, then prints
 # the touched routines of a bash, PowerShell, or Java file, or the added
-# lines of any other file. The parse uses line, path, tab, hdr, end, plusAt,
-# plus, comma, start, and count. file and kind select how each file is printed.
+# lines of any other file. The parse uses state, dropped, line, path, tab,
+# hdr, end, plusAt, plus, comma, start, and count. file and kind select how
+# each file is printed. A +++ line is a new-file header only after a --- line.
 
 # ErrorActionPreference stops the script on an error.
 $ErrorActionPreference = 'Stop'
@@ -514,51 +515,69 @@ if (-not (Test-Path -LiteralPath $diffFile -PathType Leaf)) {
 # The diff lines. files holds each changed file that is not dropped.
 $diffLines = @(Read-TextLines $diffFile)
 $files = New-Object System.Collections.Generic.List[object]
-# current is the file being read. hunk is its current hunk. inHunk is true inside a hunk.
-# newLine is the next new-file line number.
+# current is the kept file being read. hunk is its current hunk. inHunk is true inside a hunk.
+# newLine is the next new-file line number. dropped is true while the current section is left out.
+# state is BetweenFiles, AfterDiff, AfterOld, InFile, or InHunk.
 $current = $null
 $hunk = $null
 $inHunk = $false
+$dropped = $false
+$state = 'BetweenFiles'
 $newLine = 0
 # raw is one diff line.
 foreach ($raw in $diffLines) {
     $line = [string]$raw
-    # A new file header clears the file and the hunk until a +++ line names one.
+    # A new file header clears the file and waits for the --- line.
     if ($line.StartsWith('diff --git ')) {
         $current = $null
         $hunk = $null
         $inHunk = $false
+        $dropped = $false
+        $state = 'AfterDiff'
         continue
     }
-    # A +++ line outside a hunk names the new file, after the b/ prefix.
-    if ($line.StartsWith('+++ ') -and -not $inHunk) {
+    # After diff --git, ignore index and mode lines until the --- line.
+    if ($state -ceq 'AfterDiff') {
+        if ($line.StartsWith('--- ')) { $state = 'AfterOld' }
+        continue
+    }
+    # A +++ line after --- names the new file. Later +++ lines are content.
+    if ($state -ceq 'AfterOld' -and $line.StartsWith('+++ ')) {
         $path = $line.Substring(4)
         $tab = $path.IndexOf("`t")
         if ($tab -ge 0) { $path = $path.Substring(0, $tab) }
+        $state = 'InFile'
+        $inHunk = $false
+        $hunk = $null
         if ($path -ceq '/dev/null') {
             $current = $null
-            $inHunk = $false
+            $dropped = $true
             continue
         }
         if ($path.StartsWith('b/')) { $path = $path.Substring(2) }
         if (Test-DropPath $path) {
             $current = $null
-            $inHunk = $false
+            $dropped = $true
             continue
         }
+        $dropped = $false
         $current = [pscustomobject]@{
             Path = $path
             Hunks = (New-Object System.Collections.Generic.List[object])
         }
         $files.Add($current)
-        $hunk = $null
-        $inHunk = $false
         Trace-Run $path
         continue
     }
+    if ($state -cne 'InFile' -and $state -cne 'InHunk') { continue }
     # Record the new-file start and count, and start numbering added lines at that start.
     if ($line.StartsWith('@@ ')) {
-        if ($null -eq $current) { continue }
+        if ($dropped -or $null -eq $current) {
+            $hunk = $null
+            $inHunk = $true
+            $state = 'InHunk'
+            continue
+        }
         $hdr = $line.Substring(3)
         $end = $hdr.IndexOf(' @@')
         if ($end -ge 0) { $hdr = $hdr.Substring(0, $end) }
@@ -576,6 +595,7 @@ foreach ($raw in $diffLines) {
         if ($start -notmatch '^[0-9]+$' -or $count -notmatch '^[0-9]+$') {
             $inHunk = $false
             $hunk = $null
+            $state = 'InFile'
             continue
         }
         $hunk = [pscustomobject]@{
@@ -587,9 +607,11 @@ foreach ($raw in $diffLines) {
         $current.Hunks.Add($hunk)
         $newLine = [int]$start
         $inHunk = $true
+        $state = 'InHunk'
         continue
     }
     # An added line is stored and advances the new-file line. A deleted line is stored and does not.
+    if ($dropped) { continue }
     if ($line.StartsWith('+')) {
         if (-not $inHunk -or $null -eq $hunk) { continue }
         $hunk.Added.Add([pscustomobject]@{ Line = $newLine; Text = $line.Substring(1) })

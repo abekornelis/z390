@@ -178,6 +178,18 @@ diff --git a/files/plus.txt b/files/plus.txt
 +++ marker
 !!!!!!!!!! files/plus.txt
 ++ marker
+!!!!!!!!!! files/drop-plus.diff
+diff --git a/files/fixtures.txt b/files/fixtures.txt
+--- a/files/fixtures.txt
++++ b/files/fixtures.txt
+@@ -0,0 +1,2 @@
++++ marker
++kept
+diff --git a/files/plus.txt b/files/plus.txt
+--- a/files/plus.txt
++++ b/files/plus.txt
+@@ -1,0 +1,1 @@
++++ marker
 !!!!!!!!!! files/bs-dir.diff
 diff --git a/out.sh b/out.sh
 --- a/out.sh
