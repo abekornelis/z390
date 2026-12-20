@@ -51,7 +51,7 @@ Separate what is decided from what is still open. An open choice is a question i
 
 Name the companion work the z390 skill requires for this change, including tests, both script flavours, maintenance marks, and doc updates when that skill requires them.
 
-When the change makes an LLM-suite case or fixture unneeded under the z390 skill, the plan names that case and that fixture as a drop.
+When the change makes an LLM-suite case or fixture unneeded under `.agents/skills/z390-llm/SKILL.md`, the plan names that case and that fixture as a drop. The z390 skill points at that file for LLM suite rules.
 
 Name the check that shows the result, and the result that shows it failed.
 

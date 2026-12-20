@@ -6,9 +6,8 @@ description: >-
   .390/.LST), how DFHRESP/DFHVALUE resolve in assembler vs zCobol, .BAT
   versus bash script conventions (tracing, argument case, and .BAT entry/exit
   structure), the expectation that both bash and bat/PowerShell scripts are
-  provided so a machine that can run either flavour can run the product, the
-  preference that an LLM-based tool uses a deterministic script when the step
-  can be scripted, and the manuals and optable that define instruction results
+  provided so a machine that can run either flavour can run the product,
+  and the manuals and optable that define instruction results
   and assembler behavior. A clone's path comes from the analyst, through z390-config. Use when the
   user mentions z390, zCobol, cobol, zCics, cics, DFHRESP, DFHVALUE, zVSAM, vsam, NIST, NIST COBOL,
   nistcobol85, z390Archive, www.z390.org, www.z390.info,
@@ -36,17 +35,7 @@ description: >-
 
 ## Skill set
 
-These skills are shared across the team of z390 developers. They are usable across machines and operating systems.
-
-A skill does not name an absolute path. Every path in a skill is relative.
-
-A skill does not name a specific fork.
-
-A skill does not run `git add`, `git commit`, `git stash`, or `git push`. There is no exception.
-
-A skill runs a test only when that test is needed. When more than one test is needed, and those tests can run together, the skill runs them in parallel. `runchecks.sh` and `runchecks.ps1` are the exception that runs the skill checks one after another.
-
-A skill that generates a script writes that script to `build/` in the clone. When `build/` is absent, the skill creates `build/` and writes the script there. When that name is already in `build/`, the later write replaces the earlier file. Each parent step and each child is a separate cycle. A generated script is deleted when the parent step or the child that must run it finishes and no further re-run is needed. When that script has a flaw, it is kept, fixed, and re-run. When a child writes a generated script for the parent to run, or the parent still needs to re-run a script a child wrote, the child keeps it. The parent deletes it when the parent step that uses it finishes and no further re-run is needed. When the step that must run a generated script finishes and that script was never run, the skill writes `generated script was never run:` and the path, then deletes the script. When a delete fails, the skill writes `generated script could not be deleted:` and the path, and continues.
+Skill-set rules, including generated scripts, are in `.agents/skills/z390-llm/SKILL.md`. Follow that file for those rules.
 
 ## Clones
 
@@ -255,7 +244,7 @@ A development tool, whether LLM-based or not, makes the same assumption. z390 pr
 
 Inspect `version.txt` in the clone. When that line ends with CRLF, run the Windows version of the script: the PowerShell file when the Windows member is PowerShell, or the `.BAT` file when the Windows member is a `.BAT`. When that line ends with LF, run the bash version. When the line ends with neither CRLF nor LF, or `version.txt` cannot be read, fail and do not choose a flavour. Start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. Invoke a selected `.BAT` file itself. Start the bash script with `bash`. When the chosen interpreter or the chosen `.BAT` cannot be started, fail. Do not try the other flavour. A failed script does not imply that the other flavour should be tried. Once the script has started, its result stands.
 
-For an LLM-based tool, a deterministic script is preferred when the step can be scripted. The model does only the work that cannot reasonably be scripted.
+The preference that an LLM-based tool uses a deterministic script is in `.agents/skills/z390-llm/SKILL.md`. Follow that file for that rule.
 
 `.BAT` scripts and bash scripts follow different argument conventions. Those differences belong to each class of script.
 
@@ -318,41 +307,11 @@ A directory option replaces the directories already set, unless the value starts
 
 ## Automated regression testing (Groovy)
 
-Groovy scripts that define the full automated regression test suite live under:
-
-`z390test/src/test/groovy/org/z390/test`
-
-(On Windows the same path uses backslashes: `z390test\src\test\groovy\org\z390\test`.)
-
-The groovy suite, with its bat and bash counterparts, relates to z390 product code. The bat and bash test collections duplicate the groovy suite.
-
-The z390 test suite, in all three variants, is exempt from having test cases. Those variants are the groovy suite, the bat collection, and the bash collection. The test frameworks are validated only as needed, and only for the modification at hand.
-
 The LLM-based tooling under `.agents` has its own regression suite. That suite is disjoint from the groovy suite, from the bat and bash collections that duplicate that suite, and from the `.RT` facility. The two sets do not mix. The regression test requirement for product code uses the groovy, bat, and bash frameworks. A change to the LLM-based tooling uses the LLM suite.
 
-The suite is implemented alongside the scripts. One runner pair serves every such script: `.agents/skills/checks/run.sh` and `.agents/skills/checks/run.ps1`. They stay the runner pair. Each script has one `checks` directory. The runner takes that directory. A new deterministic script has a bash file and a PowerShell file. Its cases go in that skill's `checks` directory. A new script adds cases. It does not add a runner. `runchecks.sh` and `runchecks.ps1` are the umbrella that runs every checks directory and have no cases of their own.
+LLM suite rules are in `.agents/skills/z390-llm/SKILL.md`. Follow that file for those rules.
 
-A normal situation is what happens after a developer pulls the skills and scripts, and the files that go with them, to that developer's local clone. A normal situation includes every machine and operating system the skills support. What happens during development of those skills, scripts, and files is not a normal situation. A case stays while a normal situation can still reach the condition it names. A case is dropped when that condition can no longer occur in a normal situation. A case whose only purpose is development of the skills, the scripts, or the files that go with them is not added. A fixture section, or a separate fixture file, that no remaining case names is dropped with that case. A selftest catalog stays while it still matches the runner. When it is doubtful whether a case is still needed, ask the analyst. Do not choose.
-
-A prepare, build, or review cycle may run against a development version of the skills and scripts, and the files that go with them, on a local clone. That development version is a valid target for the cycle. The keep-and-drop rule still judges a case against a normal situation.
-
-`cases.txt` holds every case. A `name:` line starts each case. The other fields are `key: value`, one field per line. A blank line separates cases. The list is not JSON. A case has the argument list, an optional stdin fixture, an optional starting file, the expected exit code, the expected stdout, the expected stderr text, and the required file result: unchanged, not created, or matching a saved result. When the skill has more than one script, the case names the script with `script:`. A case that omits `script:` uses the only script in that directory. `cases.txt` is the case list. It is not test data.
-
-Each checks directory keeps its test data in one text file, `fixtures.txt`. A section starts with a line of ten `!` characters, one space, and an identifier that is the name that section would have had as a separate file. The body is the following lines, through the line before the next marker, or through end of file. `start:`, `stdin:`, and `body:` name a section. The runner writes that body to a temporary file. `body:` is passed as `--body-file`. `file-contains:` requires the store text to contain that string. `file-lacks:` fails the case when the store text contains that string. `diff-file:` names a section whose identifier is `files/` plus that value. The runner writes that section to a temporary file and passes that path as `--diff-file`. It also writes every section whose identifier contains `/` into the case work directory under that identifier, and runs the case there.
-
-The size-check fixtures for `z390-skill-size` stay as separate files under `checks/files/`.
-
-A binary file and an EBCDIC file stay as separate files. Seven fixtures in this collection stay separate files under `files/`, each with a `*.binary.*` name. `.gitattributes` marks that name `-text`. `start-file:` and `stdin-file:` name one of those files. They stay separate because a text file with a line marker would change their bytes. `set-crlf` holds a CR that is part of the input, and a text file would drop it. `set-high` ends in LF after byte `0xE9`, and a text checkout would insert a CR before that LF. `high-byte` has byte `0x80` and no line end, so a line marker would add one. `set-bom` and `bom` start with a BOM. `set-control` and `control` contain byte `0x01`. An EBCDIC file, named with `EBCDIC` as this skill requires, stays separate too. This suite has no EBCDIC fixture.
-
-`cases.txt` and `fixtures.txt` stay text, with LF, because the bash runner reads them as lines.
-
-The runner starts the flavour that `version.txt` selects. When that flavour cannot start, it fails. It uses a temporary directory. A z390-config case uses `--file` and does not read or write `z390-config.json`. An expected exit of 8 is a pass when the case expects 8. The runner exits 0 only when every case matches.
-
-A case that needs a stand-in, such as `gh`, names that stand-in. The runner supplies a stub with a fixed stdout, stderr, and exit code. The stub belongs to the runner, not to the case file.
-
-A case may name one flavour. When it does, only that flavour runs it. The other flavour skips it. A case with no flavour runs on every flavour the runner starts.
-
-Gradle starts the suite in `z390test/`. That is the test JVM's directory. `callZ390` runs the assembler, linker, and execution engine with `project_root` as their directory. Locally `project_root` is the parent of `z390test/`. On the GitHub Action `Z390_PROJECT_ROOT` points at the unpacked distribution. A path the test opens comes from `basePath()`, which makes it absolute from `project_root`. A relative path the assembler or the execution engine opens is resolved from `project_root`. A path that names a machine, or that treats `z390test/` as the assembler's directory, does not belong in a test.
+Product regression rules for the groovy suite, the bat and bash collections that duplicate that suite, and `.RT` files are in `.agents/skills/z390-rt/SKILL.md`. Follow that file for those rules.
 
 ## zCobol compile
 
@@ -386,17 +345,7 @@ A load above the 16MB line needs `rmode31` on that module and a `mem` large enou
 
 ## Regression testing (`.RT` files)
 
-`*.RT` files are expected to contain regression testing scripts. These rely on the interactive testing facility, which can be started with the option `test(<ddname>)`, where `<ddname>` is the name of an environment variable holding the exact path and filespec of the script.
-
-During testing, an RT script that uses an absolute address in the `8000` base runs with `noloadhigh`, which places the load module at hex `8000` (for example breakpoint `a 80d6.`). The fill and load options are under Execution options.
-
-It is customary (but not required) to annotate RT scripts with references to the source `.MLC` file. These annotations come in three basic variants:
-
-- `@ nnn` (`at`-space-nr) - refers to a source line in the MLC file
-- `@nnn tnnn` (`at`-nr `t`-nr) - the number of instructions traced to reach this location, followed by the trace-length of the next block in instructions
-- `mlc@nnn @nnn tnnn` - combines the two forms above
-
-An **EX** or **EXRL** instruction generates 2 trace lines and counts as 2 instructions during tracing.
+Product regression rules for the groovy suite, the bat and bash collections that duplicate that suite, and `.RT` files are in `.agents/skills/z390-rt/SKILL.md`. Follow that file for those rules.
 
 ## Assembly and linkage output
 
