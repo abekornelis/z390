@@ -2,7 +2,7 @@
 
 All changed code must be adequately provisioned with maintenance documentation.
 
-Most variables currently have no meaningful Javadoc comment. A Java variable that is used or touched in the change has its Javadoc added or edited so that it follows the comment rule in the z390 skill.
+A Java variable follows the Java comments rule in the z390 skill. A missing Javadoc, or a placeholder Javadoc, that the change leaves on a variable that rule requires to be commented fails this lens. A Java variable the change does not add, and does not use on a modified line, is left as it stands.
 
 The build runs the linter configured by `src/checkstyle.xml`. This lens does not repeat that check.
 

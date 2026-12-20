@@ -48,7 +48,9 @@ When the branch is still missing, ask for the branch, then stop. Do not proceed 
 
 Build from the specifications in the chat, or from the plan. When the specifications and the plan conflict, stop and ask. Do not choose one.
 
-A comment, a message, a name, or a behavior the plan does not state is an open point. Do not write it from a reading of the code. A sentence taken from a function is still open when the plan or the chat does not state that sentence. When the reading is doubtful, ask, and do not write the sentence. Wording that the plan shows for a stated choice is not an open point. Write that wording.
+A message, a name, or a behavior the plan does not state is an open point. Do not write it from a reading of the code. A sentence taken from a function is still open when the plan or the chat does not state that sentence. When the reading is doubtful, ask, and do not write the sentence. Wording that the plan shows for a stated choice is not an open point. Write that wording.
+
+When the plan calls for the comments the z390 skill requires on added or modified code, this build composes those comments. A comment the plan does not call for, and that the z390 skill does not require for the code this build adds or edits, is an open point. A comment on code the change does not touch stays as it stands.
 
 ## Reference
 

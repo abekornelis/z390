@@ -165,6 +165,8 @@ A script does not record a change in a maintenance log. Groovy is a script for t
 
 `src/checkstyle.xml` configures the linter. A comment that is not Javadoc must not begin with `/**`. The linter classifies that opening as Javadoc. A maintenance banner is a block comment, not Javadoc.
 
+A Java variable has a Javadoc comment that states the function of the variable. A Javadoc whose only text is `variable` is a placeholder. That placeholder is technical debt. When a change adds a Java variable, that variable receives a Javadoc that states its function. When a modified line uses a Java variable, a missing Javadoc is added and a placeholder Javadoc is replaced with one that states the function of the variable. A Java variable the change does not add, and does not use on a modified line, stays as it stands, including one that has no Javadoc or only the placeholder.
+
 ### Routine comments
 
 A routine is a functional unit of code in a program or a script. A function and a method are routines. A trap that is not embedded in a routine is a routine. A try construct that is not embedded in a routine is a routine. That construct is the try body together with its catch block, its finally block, or both. A trap, a catch block, or a finally block that is embedded in a routine is part of that routine. It is not a routine of its own. A trap that only names a function is still a routine. The named function is a separate routine.

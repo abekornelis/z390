@@ -49,7 +49,9 @@ Read the z390 skill before planning. That skill is the reference. A rule stated 
 
 Separate what is decided from what is still open. An open choice is a question in the chat. It is not a step in the plan. Wording that carries a stated choice is drafted in the plan. Confirming the plan accepts those drafts. Confirming the plan does not close a choice that was never asked.
 
-Name the companion work the z390 skill requires for this change, including tests, both script flavours, maintenance marks, and doc updates when that skill requires them.
+Name the companion work the z390 skill requires for this change, including tests, both script flavours, maintenance marks, comments, and doc updates when that skill requires them.
+
+When the change adds or edits a routine, a block, a data area, a script variable, or a Java variable, the plan names the comment work the z390 skill requires for that code. The plan does not draft each comment sentence. Build composes those comments.
 
 When the change makes an LLM-suite case or fixture unneeded under `.agents/skills/z390-llm/SKILL.md`, the plan names that case and that fixture as a drop. The z390 skill points at that file for LLM suite rules.
 
