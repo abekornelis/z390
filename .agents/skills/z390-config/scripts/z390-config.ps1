@@ -215,8 +215,11 @@ function Assert-RawBytes {
 # Input is Text, the document, and Path, the path named in errors. Output
 # is none. It fills $script:names, $script:values, and $script:defaults.
 # It sets the parser cursors $script:jt, $script:jn, $script:ji, and
-# $script:jp, and $script:sawItems. Invalid JSON calls Fail-Run, which
-# exits 8. It has no other side effects.
+# $script:jp, and $script:sawItems. $script:jt is the document text.
+# $script:jn is its length. $script:ji is the current index. $script:jp is
+# the path named in errors. $script:sawItems is true when the items member
+# was seen. Invalid JSON calls Fail-Run, which exits 8. It has no other
+# side effects.
 # The nested routines read one string, one boolean, one item, and one
 # object. The body then requires a root object whose items member is present
 # and whose text ends there.
@@ -229,7 +232,8 @@ function Assert-JsonText {
 
     # Return the character at $script:ji, or character 0 at the end.
     # Input is none. It reads the parser cursors. Output is that character.
-    # It has no side effects.
+    # It reads $script:ji, $script:jn, and $script:jt. It has no other side
+    # effects.
     # It returns the character, or character 0 when the index is past the text.
     function JPeek {
         if ($script:ji -ge $script:jn) { return [char]0 }
@@ -317,8 +321,11 @@ function Assert-JsonText {
     # the object. A missing value, a non-string value, a non-boolean default,
     # an unexpected member, or invalid JSON calls Fail-Run, which
     # exits 8. It has no other side effects.
-    # Locals are seen, seenValue, seenDefault, entryValue, entryDefault, key,
-    # and c. A missing default is stored as false.
+    # Locals are seen, the member names already read; seenValue, true when
+    # value was read; seenDefault, true when default was read; entryValue,
+    # the stored value; entryDefault, the stored default flag; key, one
+    # member name; and c, the current character. A missing default is
+    # stored as false.
     # It requires an object, reads the value and default members, then stores
     # the item.
     function JParseItem([string]$Name) {
@@ -375,7 +382,8 @@ function Assert-JsonText {
     # $script:ji past the object. Invalid JSON calls Fail-Run, which exits 8.
     # OnMember may set $script:sawItems or append an item. It has no other
     # side effects.
-    # Locals are seen, key, and c. An empty object stores nothing.
+    # Locals are seen, the member names already read; key, one member name;
+    # and c, the current character. An empty object stores nothing.
     # It accepts an empty object, then reads each member, rejects a duplicate
     # key, and calls OnMember for that key.
     function JParseObjectMembers([string]$Kind, [scriptblock]$OnMember) {
@@ -447,7 +455,8 @@ function Assert-JsonText {
 # Read one stdin line as bytes, without the line feed.
 # Input is stdin. Output is the bytes before the first LF, or before the
 # end of the stream. It reads stdin. It has no other side effects.
-# Locals are stream, list, and b. A CR before the LF stays in the bytes.
+# Locals are stream, the stdin byte stream; list, the bytes collected so
+# far; and b, one stdin byte. A CR before the LF stays in the bytes.
 # The caller drops that CR.
 function Read-StdinLineBytes {
     $stream = [Console]::OpenStandardInput()
@@ -466,7 +475,8 @@ function Read-StdinLineBytes {
 # $script:values, and $script:defaults. A path that is a directory, a
 # disallowed byte, or invalid JSON calls Fail-Run, which exits 8. It reads
 # the file and has no other side effects.
-# Locals are itemInfo, bytes, and raw. An absent file is an empty store.
+# Locals are itemInfo, the store path item; bytes, the file bytes; and
+# raw, those bytes as text. An absent file is an empty store.
 # Otherwise the file is checked and parsed.
 function Import-Store {
     param([string]$Path)
@@ -492,7 +502,10 @@ function Import-Store {
 # Input is Path. It reads the item lists. Output is none. It replaces the
 # store file, using a temporary file that it removes. A write failure stops
 # the script through the error preference. It has no other side effects.
-# Locals are sb, n, comma, defText, text, tmp, and utf8.
+# Locals are sb, the JSON text builder; n, the item index; comma, the
+# trailing comma or empty; defText, true or false for that item; text, the
+# finished JSON; tmp, the temporary file path; and utf8, the UTF-8
+# encoding with no BOM.
 # It builds the JSON text, writes a temporary file, and copies it onto the store.
 function Write-Store {
     param([string]$Path)
@@ -528,7 +541,7 @@ function Write-Store {
 
 # Find an item name in the name list.
 # Input is Name. Output is the index, or -1 when the name is absent. It
-# reads $script:names. It has no side effects.
+# reads $script:names. It has no other side effects.
 # Local n is the index. It returns the first ordinal match.
 function Find-Index {
     param([string]$Name)

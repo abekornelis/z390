@@ -4,6 +4,7 @@ from the primary bat directory for common system commands and demos.
 The current regression test commands are:
 RUNASMTESTS - verifies assembler instruction execution
 RUNBR14OWE  - verifies test IEFBR14 asm[l[g]] with Okay, Warning, Error variants
+RUNCHECKTEXTFILES - verifies *Changed of the text-file checker
 RUNCBLTESTS - verifies zcobol instructions
 RUNCMDPROC  - verifies internal command processor (shell calls)
 RUNCODEPAGETESTS - verifies usage of CODEPAGE issue #451

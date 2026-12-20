@@ -284,8 +284,8 @@ function Invoke-GitRaw {
 #   flow:    *All reads git ls-files -s -z. *Changed reads
 #            git status --porcelain -z -uall, then git ls-files -s -z -- for
 #            each remaining path. Both scopes parse each ls-files record as
-#            mode object stage, tab, path. A *Changed rename keeps the new
-#            name. A *Changed path that is not an existing file is skipped.
+#            mode object stage, tab, path. A *Changed rename or copy keeps
+#            the new name. A *Changed path that is not an existing file is skipped.
 #            An untracked regular file is kept with mode 100644. It reads
 #            git and the working tree. It has no other side effects.
 function Get-FileEntries([string]$Repo, [string]$Scope) {

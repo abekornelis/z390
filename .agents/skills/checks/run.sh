@@ -9,7 +9,8 @@
 # directory.
 # It finds the skill's bash scripts, materializes fixture files, reads each
 # case, and runs the ones that are not marked powershell. The case reader
-# uses line, key, and val.
+# uses line, one cases.txt line; key, the field name; and val, the field
+# value.
 
 if [ $# -ne 1 ] || [ ! -d "$1" ]; then
   printf '%s\n' 'z390-checks: usage: run.sh <checks-directory>' >&2
@@ -47,7 +48,9 @@ seen=0
 # Input is the section name in $1. It reads checks/fixtures.txt. Output is
 # the section text on stdout and status 0, or status 1 when the section is
 # absent. It reads fixtures.txt. It has no other side effects.
-# Locals are want, line, and capturing. A section runs until the next marker.
+# Locals are want, the requested section name; line, one fixtures.txt line;
+# and capturing, 1 while that section is being printed. A section runs
+# until the next marker.
 section_body() {
   local want=$1 line capturing=0
   while IFS= read -r line || [ -n "$line" ]; do
@@ -97,8 +100,9 @@ path_leaves() {
 # Input is the root directory in $1. It reads checks/fixtures.txt. Output is
 # none. It creates files under that root. A path that leaves the root writes
 # z390-checks: on stderr and exits 8. It has no other side effects.
-# Locals are root, line, id, and capturing. A section name without a slash
-# is not a file.
+# Locals are root, the directory that receives the files; line, one
+# fixtures.txt line; id, the section identifier; and capturing, 1 while a
+# slash section is being written. A section name without a slash is not a file.
 materialize_tree() {
   local root=$1 line id capturing=0
   if [ ! -f "$checks/fixtures.txt" ]; then
@@ -139,6 +143,20 @@ materialize_tree "$work"
 # file_contains, file_lacks, body_name, file_result, result_file, flavour,
 # readonly_file, gh_exit, gh_stdout, gh_stderr, gh_set, bad_field, script_name,
 # and diff_file to empty or zero. It has no other side effects.
+# name is the case name. args is the argument list. exit_code is the
+# expected exit. stdout_exact is the expected stdout. stdout_set is 1 when
+# stdout_exact was given. stdout_contains and stdout_lacks are stdout
+# fragments. stderr_contains and stderr_lacks are stderr fragments.
+# stderr_prefix is the required stderr start. filled is 1 when a field was
+# stored. start is a start fixture name. stdin_name is a stdin fixture
+# name. start_file and stdin_file name separate files. file_contains and
+# file_lacks are store fragments. body_name is a body fixture name.
+# file_result is the required store result. result_file is the saved
+# result file. flavour names one runner flavour. readonly_file is 1 when
+# the store is read-only. gh_exit, gh_stdout, and gh_stderr are the gh
+# stand-in results. gh_set is 1 when a gh field was stored. bad_field is
+# an unknown field name. script_name is the named script. diff_file is the
+# diff section name.
 # The next case starts with no fields.
 reset_case() {
   name=
@@ -180,6 +198,15 @@ reset_case() {
 # dest, saved, stubdir, child_path, arg_array, cmd, body_path, out, err,
 # feed, rc, mismatch, actual_out, actual_err, hello_text, needle, and
 # store_text are assigned here and remain after the routine ends.
+# script is the chosen script path. base is that script's name without
+# .sh. dest is the store path. saved is the store copy before the run.
+# stubdir is the gh stub directory. child_path is PATH with that stub
+# first. arg_array is the split argument list. cmd is the command and its
+# arguments. body_path is the written body file. out and err are the
+# capture paths. feed is the stdin path. rc is the script exit. mismatch
+# collects failed checks. actual_out and actual_err are the captured
+# streams. hello_text is the store text for the hello result. needle is
+# one required or forbidden fragment. store_text is the store after the run.
 # It skips a powershell case, chooses the script, prepares the store and the
 # gh stub, runs the script, and compares the result.
 run_case() {

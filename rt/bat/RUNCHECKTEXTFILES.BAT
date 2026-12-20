@@ -1,0 +1,173 @@
+@if /I "%1" == "tron" (echo on) else (echo off)
+rem RUNCHECKTEXTFILES: run the *Changed cases of bat\CheckTextFiles.PS1.
+rem Input is optional tron or troff. Output is the checker report of each
+rem case, and a case name on failure. Exit 0 when every case matches. A
+rem wrong exit or a missing report line takes the error path.
+rem It creates and removes a temporary git checkout, copies the checker
+rem and .gitattributes into that checkout, and runs git there. It does
+rem not change the real clone.
+rem It builds a baseline checkout, then runs each *Changed case.
+setlocal
+if /I "%1" == "tron" (set z_TraceMode=tron
+                      shift /1
+              ) else (if /I "%1" == "troff" (set z_TraceMode=troff
+                                             shift /1
+                                     ) else (set z_TraceMode=)
+                      )
+set /A z_NestLevel=%z_NestLevel%+1
+rem ----- Lvl(%z_NestLevel%) Start %0 %1 %2 %3 %4 %5 %6 %7 %8 %9
+
+pushd %~dps0..\..
+
+rem work is the temporary checkout. cap holds the checker captures outside
+rem that checkout. host is powershell.exe, or pwsh when powershell.exe is
+rem absent.
+set work=%TEMP%\z390-checktext-%RANDOM%%RANDOM%
+set cap=%work%-cap
+set host=
+where powershell.exe >nul 2>&1 && set host=powershell.exe
+if not defined host (
+    where pwsh >nul 2>&1 && set host=pwsh
+)
+if not defined host (
+    echo RUNCHECKTEXTFILES ERROR: powershell.exe and pwsh are missing
+    set z_ReturnCode=8
+    goto return
+)
+
+mkdir "%work%\bash" || goto error
+mkdir "%work%\bat" || goto error
+mkdir "%cap%" || goto error
+copy /y .gitattributes "%work%\.gitattributes" >nul || goto error
+copy /y bash\checktextfiles "%work%\bash\checktextfiles" >nul || goto error
+copy /y bat\CheckTextFiles.PS1 "%work%\bat\CheckTextFiles.PS1" >nul || goto error
+
+rem Build a committed baseline with one good text file.
+> "%work%\keep.txt" echo keep
+call :gitcmd init || goto error
+call :gitcmd config user.email checktext@example.com || goto error
+call :gitcmd config user.name checktext || goto error
+call :gitcmd add -A || goto error
+call :gitcmd commit -m baseline || goto error
+
+rem Clean committed tree. *Changed checks nothing.
+call :checker "*Changed" || goto error
+if not "%status%"=="0" goto error
+call :needtext clean "Checked 0" || goto error
+
+rem One changed good text file.
+> "%work%\keep.txt" echo changed
+call :checker "*Changed" || goto error
+if not "%status%"=="0" goto error
+call :needtext one "Checked 1" || goto error
+
+rem More than one changed good text file.
+> "%work%\keep.txt" echo keep
+> "%work%\two.txt" echo two
+call :gitcmd add -A || goto error
+call :gitcmd commit -m second || goto error
+> "%work%\keep.txt" echo keep-changed
+> "%work%\two.txt" echo two-changed
+call :checker "*Changed" || goto error
+if not "%status%"=="0" goto error
+call :needtext more "Checked 2" || goto error
+
+rem Unchanged tracked file with no final line ending.
+> "%work%\keep.txt" echo keep
+> "%work%\two.txt" echo two
+<nul set /p "=noeol"> "%work%\noeol.txt"
+call :gitcmd add -A || goto error
+call :gitcmd commit -m noeol || goto error
+call :checker "*Changed" || goto error
+if not "%status%"=="0" goto error
+call :needabsent unchanged noeol.txt || goto error
+call :checker "*All" || goto error
+if not "%status%"=="1" goto error
+call :needtext unchanged-all noeol.txt || goto error
+
+rem Changed file with no final line ending.
+<nul set /p "=keep"> "%work%\keep.txt"
+call :checker "*Changed" || goto error
+if not "%status%"=="1" goto error
+call :needtext changed keep.txt || goto error
+
+rem Untracked file with no final line ending. Restore keep.txt to the
+rem committed text first so *Changed names only the untracked file.
+> "%work%\keep.txt" echo keep
+<nul set /p "=fresh"> "%work%\fresh.txt"
+call :checker "*Changed" || goto error
+if not "%status%"=="1" goto error
+call :needtext untracked fresh.txt || goto error
+
+rem Deleted tracked path is not unreadable.
+del /q "%work%\fresh.txt" || goto error
+del /q "%work%\two.txt" || goto error
+call :checker "*Changed" || goto error
+if not "%status%"=="0" goto error
+call :needabsent deleted Unreadable || goto error
+call :needabsent deleted two.txt || goto error
+
+rem Argument other than *All or *Changed.
+call :checker NOPE || goto error
+if not "%status%"=="8" goto error
+call :needtext bad "usage:" || goto error
+
+rem -- all checks passed without issue
+set z_ReturnCode=0
+goto return
+
+:error
+if not defined status set status=%ERRORLEVEL%
+if "%status%"=="0" (set z_ReturnCode=1
+            ) else (set z_ReturnCode=%status%)
+echo %0 ERROR: Encountered RC %z_ReturnCode% - exiting
+:return
+if defined work if exist "%work%" rd /s /q "%work%"
+if defined cap if exist "%cap%" rd /s /q "%cap%"
+popd
+rem ----- Lvl(%z_NestLevel%)  End %0 %1 %2 %3 %4 %5 %6 %7 %8 %9
+exit /b %z_ReturnCode%
+
+rem Run git in the temporary checkout.
+rem Input is the git arguments. Output is git's streams. A nonzero git
+rem exit returns that status. GIT_DIR and GIT_WORK_TREE are cleared for
+rem that command. It runs git -C work.
+:gitcmd
+set GIT_DIR=
+set GIT_WORK_TREE=
+git -C "%work%" %*
+set status=%ERRORLEVEL%
+exit /b %status%
+
+rem Run the copied checker.
+rem Input is the checker argument. Output is the checker streams in
+rem checker.out and checker.err under cap. status is the checker exit.
+rem It starts CheckTextFiles.PS1 with powershell or pwsh.
+:checker
+%host% -NoProfile -File "%work%\bat\CheckTextFiles.PS1" %~1 > "%cap%\checker.out" 2> "%cap%\checker.err"
+set status=%ERRORLEVEL%
+exit /b 0
+
+rem Require text in the combined checker report.
+rem Input is the case name and the text. Output is none. Missing text
+rem writes RUNCHECKTEXTFILES and returns 1.
+:needtext
+findstr /c:"%~2" "%cap%\checker.out" "%cap%\checker.err" >nul
+if errorlevel 1 (
+    echo RUNCHECKTEXTFILES ERROR: %~1 missing %~2
+    set status=1
+    exit /b 1
+)
+exit /b 0
+
+rem Require that text is absent from the combined checker report.
+rem Input is the case name and the text. Output is none. Present text
+rem writes RUNCHECKTEXTFILES and returns 1.
+:needabsent
+findstr /c:"%~2" "%cap%\checker.out" "%cap%\checker.err" >nul
+if not errorlevel 1 (
+    echo RUNCHECKTEXTFILES ERROR: %~1 unexpected %~2
+    set status=1
+    exit /b 1
+)
+exit /b 0

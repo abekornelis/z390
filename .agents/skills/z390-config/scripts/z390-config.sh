@@ -145,7 +145,8 @@ byte_ok() {
 # Input is the file path in $1 and the location text in $2. Output is none.
 # It calls unsupported, which exits 8, when a byte is not allowed. It reads
 # the file and has no other side effects.
-# Locals are target, where, and b. It lists each byte with od and tests it.
+# Locals are target, the file path; where, the location text; and b, one
+# byte value from od. It lists each byte with od and tests it.
 scan_od_bytes() {
   local target=$1 where=$2 b
   for b in $(od -An -tu1 -v "$target"); do
@@ -157,7 +158,9 @@ scan_od_bytes() {
 # Input is one line of bytes on stdin. Output is none. It sets value to
 # that line. A byte that is not allowed calls unsupported, which exits 8.
 # It reads stdin and has no other side effects.
-# Locals are nums, n, ch, last, and acc. A trailing CR before LF is dropped.
+# Locals are nums, the stdin bytes from od; n, one byte value; ch, that
+# byte as a character; last, the last collected index; and acc, the
+# collected byte values. A trailing CR before LF is dropped.
 read_set_line() {
   local nums n ch last
   local -a acc=()
@@ -185,8 +188,10 @@ read_set_line() {
 # Escape one string for a JSON string literal.
 # Input is the text in $1. Output is the escaped text on stdout, with no
 # added line ending. It has no side effects.
-# Locals are s, i, n, c, code, and out. Quotes, backslashes, and the usual
-# controls become JSON escapes. A control below 32 becomes \u00xx.
+# Locals are s, the input text; i, the current index; n, the text length;
+# c, one character; code, that character's code; and out, the escaped
+# text. Quotes, backslashes, and the usual controls become JSON escapes.
+# A control below 32 becomes \u00xx.
 json_escape() {
   local s=$1 i n c code out
   s=${s-}
@@ -276,8 +281,9 @@ expect_ch() {
 # quote. Invalid JSON calls fail, and a byte or escape this store does not
 # accept calls unsupported. Both exit 8. oct and decoded are assigned here
 # and remain after the routine ends.
-# Locals are c, esc, hex, and code. oct and decoded hold one \u escape
-# and remain after the routine ends.
+# Locals are c, one character; esc, the escape letter; hex, the four hex
+# digits of a \u escape; and code, that escape's value. oct and decoded
+# hold one \u escape and remain after the routine ends.
 # It requires the opening quote, then copies characters and decodes escapes
 # until the closing quote.
 parse_string() {
@@ -336,8 +342,9 @@ parse_string() {
 # Input is none. It reads json from json_i. Output is none. It sets tok to
 # true or false and advances json_i past that word. Any other text calls
 # fail, which exits 8. It has no other side effects.
-# Locals are rest and next. The character after the word must be a JSON
-# delimiter or whitespace, or the end of the text.
+# Locals are rest, the text from json_i; and next, the character after the
+# word. The character after the word must be a JSON delimiter or
+# whitespace, or the end of the text.
 parse_bool() {
   local rest next
   rest=${json:json_i}
@@ -365,7 +372,7 @@ parse_bool() {
 # Find an item name in item_names.
 # Input is the name in $1. Output is the index on stdout, or -1 when the
 # name is absent, with no added line ending. It reads item_names. It has
-# no side effects.
+# no other side effects.
 # Local name is the requested name. Local i is the index. It returns the
 # first match.
 name_index() {
@@ -386,8 +393,10 @@ name_index() {
 # object. A missing value, a non-string value, a non-boolean default,
 # an unexpected member, a duplicate name, or invalid JSON calls fail,
 # which exits 8. It has no other side effects.
-# Locals are name, key, seen_value, seen_default, val, def, and existing.
-# A missing default is stored as false.
+# Locals are name, the item name; key, one member name; seen_value, 1 when
+# value was read; seen_default, 1 when default was read; val, the stored
+# value; def, the stored default flag; and existing, the index of a
+# duplicate name. A missing default is stored as false.
 # It requires an object, reads the value and default members, then stores
 # the item when the name is new.
 parse_one_item() {
@@ -496,7 +505,8 @@ parse_items() {
 # Input is none. It reads json from the start. Output is none. It fills
 # the store arrays through parse_items and advances json_i to the end.
 # Invalid JSON calls fail, which exits 8. It has no other side effects.
-# Locals are key and seen_items. The only member is items.
+# Locals are key, one member name; and seen_items, 1 when the items member
+# was read. The only member is items.
 # It requires an object, reads the items member, then rejects trailing text.
 parse_root() {
   local key seen_items
@@ -575,8 +585,11 @@ load_store() {
 # test of writable fails the script through set -e, after the temporary
 # file has been written. writable is assigned here and remains after the
 # routine ends.
-# Locals are tmp, i, n, esc_name, esc_value, comma, def_text, and body.
-# writable is 0 when the existing store cannot be replaced.
+# Locals are tmp, the temporary file path; i, the item index; n, the item
+# count; esc_name, the escaped item name; esc_value, the escaped value;
+# comma, the trailing comma or empty; def_text, the default flag text;
+# and body, the JSON text being built. writable is 0 when the existing
+# store cannot be replaced.
 # It builds the JSON text, writes a temporary file, and replaces the store
 # when the store is writable.
 write_store() {

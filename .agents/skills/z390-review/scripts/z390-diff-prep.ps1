@@ -10,9 +10,14 @@
 # the caller's directory. It writes no temporary files.
 # It records each changed file and its added and deleted lines, then prints
 # the touched routines of a bash, PowerShell, or Java file, or the added
-# lines of any other file. The parse uses state, dropped, line, path, tab,
-# hdr, end, plusAt, plus, comma, start, and count. file and kind select how
-# each file is printed. A +++ line is a new-file header only after a --- line.
+# lines of any other file. The parse uses state, the parse position;
+# dropped, true while the current section is left out; line, one diff
+# line; path, the new-file path; tab, the index of a tab in that path;
+# hdr, the hunk header body; end, the index that ends that body; plusAt,
+# the index of the new-file plus; plus, the new-file range text; comma,
+# the index of the range comma; start, the new-file start; and count, the
+# new-file line count. file is one kept changed file. kind is how that
+# file is printed. A +++ line is a new-file header only after a --- line.
 
 # ErrorActionPreference stops the script on an error.
 $ErrorActionPreference = 'Stop'
@@ -89,8 +94,15 @@ function Get-FileKind {
 # Take a Java method name from one source line.
 # Input is Text. Output is the name, or null when the line is not a method
 # declaration. It has no side effects.
-# Locals are code, braceAt, parenAt, before, name, spaceAt, dotAt, word,
-# rest, depth, closeAt, i, ch, after, throwsWord, first, sp, and par.
+# Locals are code, the line without a trailing brace; braceAt, the brace
+# index; parenAt, the parenthesis index; before, the text before that
+# parenthesis; name, the candidate method name; spaceAt, the last space
+# in before; dotAt, the last dot in name; word, one rejected keyword;
+# rest, the text after the opening parenthesis; depth, the parenthesis
+# depth; closeAt, the matching close index; i, the scan index; ch, one
+# character; after, the text around the closing parenthesis; throwsWord,
+# true when that suffix is throws; first, the first word; sp, the first
+# space index; and par, the parenthesis index in that first word.
 # It rejects a line that is not a declaration, including a line whose first
 # word is new and a line whose name is Copyright and whose parentheses
 # contain only C, takes the name before the parenthesis, and accepts that name
@@ -198,7 +210,11 @@ function Get-RoutineName {
 # Input is Lines, Start as a zero-based index, and Lang. Output is a table
 # with End, the one-based end line, and Braced, true when a brace was seen.
 # End is 0 and Braced is false when no brace was seen. It has no side effects.
-# Locals are depth, seen, inBlock, inStr, esc, quote, i, s, p, ch, and next.
+# Locals are depth, the brace depth; seen, true when a brace was opened;
+# inBlock, true inside a block comment; inStr, true inside a string; esc,
+# true after a backslash; quote, the string quote character; i, the line
+# index; s, one source line; p, the character index; ch, one character;
+# and next, the following character.
 # It walks the source, skipping strings and comments, and returns when the
 # depth that was opened returns to zero.
 function Get-BraceSpan {
@@ -275,7 +291,8 @@ function Get-BraceSpan {
 # Report whether an added or deleted line falls in a line range of this file.
 # Input is File, Start, and End. Output is true when a line falls in the
 # range, otherwise false. It has no side effects.
-# Locals are hunk, added, and deleted. It checks added lines, then deleted lines.
+# Locals are hunk, one file hunk; added, one added line; and deleted, one
+# deleted line. It checks added lines, then deleted lines.
 function Test-RangeHit {
     param($File, [int]$Start, [int]$End)
     foreach ($hunk in $File.Hunks) {
@@ -312,8 +329,10 @@ function Write-Block {
 # Input is File, Emitted, the kept ranges, and HunkOut, the list that
 # receives the outside hunks. Output is none. It appends to HunkOut. It has
 # no other side effects.
-# Locals are hunk, rows, first, added, covered, and item. A hunk with no
-# outside lines is skipped.
+# Locals are hunk, one file hunk; rows, the outside added lines; first,
+# the first outside line number; added, one added line; covered, true
+# when that line is inside a kept routine; and item, one kept range. A
+# hunk with no outside lines is skipped.
 function Add-Outside {
     param($File, $Emitted, $HunkOut)
     foreach ($hunk in $File.Hunks) {
@@ -357,8 +376,15 @@ function Test-LeavesWork {
 # stdout through Write-Block. A path that leaves the working directory or
 # an unreadable file calls Fail-Run, which exits 8. It has no other side
 # effects.
-# Locals are lines, spans, i, lineNo, inside, span, name, kindWord, emitted,
-# routines, rows, j, hunk, added, end, hunkOut, ri, hi, and useHunk.
+# Locals are lines, the source lines; spans, the recorded routines; i, a
+# line or span index; lineNo, the one-based line; inside, true when that
+# line is inside an earlier braced routine; span, one routine span; name,
+# the routine name; kindWord, function or method; emitted, the kept
+# ranges; routines, the kept routine blocks; rows, one routine body; j, a
+# body line index; hunk, one file hunk; added, one added line; end, the
+# unbraced range end; hunkOut, the outside hunks; ri, the routine print
+# index; hi, the hunk print index; and useHunk, true when the next block
+# is a hunk.
 # It records each routine, keeps those the diff hits, collects added lines
 # outside them, and prints both in line order.
 function Write-Parsed {
@@ -460,7 +486,8 @@ function Write-Parsed {
 # Input is File. Output is one hunk block per hunk that added lines, on
 # stdout. A path that leaves the working directory calls Fail-Run, which
 # exits 8. It has no other side effects.
-# Locals are hunk, rows, and added.
+# Locals are hunk, one file hunk; rows, that hunk's added lines; and
+# added, one added line.
 # It rejects a leaving path, then walks the file's hunks, collects the added
 # lines, and prints each hunk.
 function Write-Hunks {

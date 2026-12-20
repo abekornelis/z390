@@ -1,0 +1,273 @@
+package org.z390.test
+
+import org.junit.jupiter.api.Test
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+
+// Exercise *Changed of the text-file checker in a temporary git checkout.
+// Input is none. Output is the JUnit result of each case. A missing
+// expected exit or report text fails that case. It creates and removes a
+// temporary checkout, copies the checker and .gitattributes into that
+// checkout, and runs git there. It does not change the real clone.
+// os is the operating-system name used to choose the checker flavour.
+class RunCheckTextFiles extends z390Test {
+
+    // os is the host operating-system name.
+    def os = System.getProperty('os.name')
+
+    // Create a temporary checkout, commit one good text file, and require
+    // *Changed to check nothing.
+    // Input is none. Output is none. A wrong exit or a missing Checked 0
+    // fails the test. It creates and removes a temporary checkout.
+    @Test
+    void test_cleanChanged() {
+        // work is the temporary checkout for this case.
+        Path work = newCheckout(['keep.txt': 'keep\n'])
+        try {
+            // result is the checker exit and streams.
+            def result = runChecker(work, '*Changed')
+            assert result.code == 0, reportOf(result)
+            assert result.out.contains('Checked 0'), reportOf(result)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Change one committed good text file and require *Changed to check it.
+    // Input is none. Output is none. A missing Checked 1 fails the test.
+    // It creates and removes a temporary checkout.
+    @Test
+    void test_oneChangedGood() {
+        Path work = newCheckout(['keep.txt': 'keep\n'])
+        try {
+            writeText(work.resolve('keep.txt'), 'changed\n')
+            def result = runChecker(work, '*Changed')
+            assert result.code == 0, reportOf(result)
+            assert result.out.contains('Checked 1'), reportOf(result)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Change two committed good text files and require the checked count
+    // to match.
+    // Input is none. Output is none. A missing Checked 2 fails the test.
+    // It creates and removes a temporary checkout.
+    @Test
+    void test_moreThanOneChangedGood() {
+        Path work = newCheckout(['one.txt': 'one\n', 'two.txt': 'two\n'])
+        try {
+            writeText(work.resolve('one.txt'), 'one-changed\n')
+            writeText(work.resolve('two.txt'), 'two-changed\n')
+            def result = runChecker(work, '*Changed')
+            assert result.code == 0, reportOf(result)
+            assert result.out.contains('Checked 2'), reportOf(result)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Leave a tracked file with no final line ending unchanged.
+    // Input is none. Output is none. *Changed must exit 0 and omit that
+    // path. *All must exit 1 and name that path. It creates and removes a
+    // temporary checkout.
+    @Test
+    void test_unchangedMissingEol() {
+        Path work = newCheckout(['keep.txt': 'keep\n', 'noeol.txt': 'noeol'])
+        try {
+            def changed = runChecker(work, '*Changed')
+            assert changed.code == 0, reportOf(changed)
+            assert !combined(changed).contains('noeol.txt'), reportOf(changed)
+            def all = runChecker(work, '*All')
+            assert all.code == 1, reportOf(all)
+            assert combined(all).contains('noeol.txt'), reportOf(all)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Change a tracked file so it has no final line ending.
+    // Input is none. Output is none. *Changed must exit 1 and name that
+    // path. It creates and removes a temporary checkout.
+    @Test
+    void test_changedMissingEol() {
+        Path work = newCheckout(['keep.txt': 'keep\n'])
+        try {
+            writeText(work.resolve('keep.txt'), 'keep')
+            def result = runChecker(work, '*Changed')
+            assert result.code == 1, reportOf(result)
+            assert combined(result).contains('keep.txt'), reportOf(result)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Add an untracked file with no final line ending.
+    // Input is none. Output is none. *Changed must exit 1 and name that
+    // path. It creates and removes a temporary checkout.
+    @Test
+    void test_untrackedMissingEol() {
+        Path work = newCheckout(['keep.txt': 'keep\n'])
+        try {
+            writeText(work.resolve('fresh.txt'), 'fresh')
+            def result = runChecker(work, '*Changed')
+            assert result.code == 1, reportOf(result)
+            assert combined(result).contains('fresh.txt'), reportOf(result)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Delete a tracked path and require *Changed to skip it.
+    // Input is none. Output is none. The report must not name that path as
+    // unreadable. It creates and removes a temporary checkout.
+    @Test
+    void test_deletedPath() {
+        Path work = newCheckout(['keep.txt': 'keep\n', 'gone.txt': 'gone\n'])
+        try {
+            Files.delete(work.resolve('gone.txt'))
+            def result = runChecker(work, '*Changed')
+            assert result.code == 0, reportOf(result)
+            assert !combined(result).contains('Unreadable'), reportOf(result)
+            assert !combined(result).contains('gone.txt'), reportOf(result)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Pass an argument other than *All or *Changed.
+    // Input is none. Output is none. The checker must exit 8 and write the
+    // usage line. It creates and removes a temporary checkout.
+    @Test
+    void test_badArgument() {
+        Path work = newCheckout(['keep.txt': 'keep\n'])
+        try {
+            def result = runChecker(work, 'NOPE')
+            assert result.code == 8, reportOf(result)
+            assert combined(result).contains('usage:'), reportOf(result)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Build a temporary git checkout with the checker copies.
+    // Input is files, a map of path to text. Output is the checkout path.
+    // It creates the directory, copies .gitattributes and the checkers,
+    // writes the files, and commits them. Git identity is set only there.
+    Path newCheckout(Map files) {
+        // work is the temporary checkout directory.
+        Path work = Files.createTempDirectory('z390-checktext-')
+        Files.createDirectories(work.resolve('bash'))
+        Files.createDirectories(work.resolve('bat'))
+        Files.copy(new File(basePath('.gitattributes')).toPath(), work.resolve('.gitattributes'), StandardCopyOption.REPLACE_EXISTING)
+        Files.copy(new File(basePath('bash', 'checktextfiles')).toPath(), work.resolve('bash').resolve('checktextfiles'), StandardCopyOption.REPLACE_EXISTING)
+        Files.copy(new File(basePath('bat', 'CheckTextFiles.PS1')).toPath(), work.resolve('bat').resolve('CheckTextFiles.PS1'), StandardCopyOption.REPLACE_EXISTING)
+        files.each { name, text -> writeText(work.resolve(name.toString()), text.toString()) }
+        runGit(work, ['init'])
+        runGit(work, ['config', 'user.email', 'checktext@example.com'])
+        runGit(work, ['config', 'user.name', 'checktext'])
+        runGit(work, ['add', '-A'])
+        runGit(work, ['commit', '-m', 'baseline'])
+        return work
+    }
+
+    // Write text as UTF-8 bytes.
+    // Input is path and text. Output is none. It replaces the file.
+    void writeText(Path path, String text) {
+        Files.write(path, text.getBytes(StandardCharsets.UTF_8))
+    }
+
+    // Run one git command in the temporary checkout.
+    // Input is work and args. Output is none. A nonzero git exit fails the
+    // test. GIT_DIR and GIT_WORK_TREE are removed from the child so git
+    // uses that checkout.
+    void runGit(Path work, List args) {
+        // cmd is git followed by the arguments.
+        List cmd = ['git'] + args
+        // result is git's exit and streams.
+        def result = runCommand(work, cmd)
+        assert result.code == 0, "git ${args.join(' ')} failed: ${reportOf(result)}"
+    }
+
+    // Run the checker that this operating system uses.
+    // Input is work and arg. Output is the checker exit and streams. On
+    // Windows it starts powershell, then pwsh, with -NoProfile -File. On
+    // any other system it starts bash/checktextfiles.
+    def runChecker(Path work, String arg) {
+        if (os.startsWith('Windows')) {
+            // host is powershell.exe, or pwsh when powershell is absent.
+            String host = commandPath('powershell.exe')
+            if (host == null) {
+                host = commandPath('pwsh')
+            }
+            assert host != null, 'powershell.exe and pwsh are missing'
+            return runCommand(work, [host, '-NoProfile', '-File', work.resolve('bat').resolve('CheckTextFiles.PS1').toString(), arg])
+        }
+        return runCommand(work, ['bash', work.resolve('bash').resolve('checktextfiles').toString(), arg])
+    }
+
+    // Find an executable on PATH.
+    // Input is name. Output is the absolute path, or null when it is absent.
+    String commandPath(String name) {
+        // path is the PATH value. part is one PATH directory.
+        String path = System.getenv('PATH')
+        if (path == null) {
+            return null
+        }
+        for (String part : path.split(File.pathSeparator)) {
+            File candidate = new File(part, name)
+            if (candidate.isFile()) {
+                return candidate.getAbsolutePath()
+            }
+        }
+        if (name == 'powershell.exe') {
+            File system = new File('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')
+            if (system.isFile()) {
+                return system.getAbsolutePath()
+            }
+        }
+        return null
+    }
+
+    // Start one command and capture its streams.
+    // Input is work and cmd. Output is a map with code, out, and err.
+    def runCommand(Path work, List cmd) {
+        // builder starts the command in the temporary checkout.
+        ProcessBuilder builder = new ProcessBuilder(cmd.collect { it.toString() })
+        builder.directory(work.toFile())
+        builder.environment().remove('GIT_DIR')
+        builder.environment().remove('GIT_WORK_TREE')
+        // proc is the started process.
+        Process proc = builder.start()
+        // out and err are the captured streams.
+        String out = proc.inputStream.getText('UTF-8')
+        String err = proc.errorStream.getText('UTF-8')
+        // code is the process exit.
+        int code = proc.waitFor()
+        return [code: code, out: out, err: err]
+    }
+
+    // Join stdout and stderr for a report assertion.
+    // Input is result. Output is the combined text.
+    String combined(def result) {
+        return "${result.out}${result.err}"
+    }
+
+    // Format a checker or git result for an assertion message.
+    // Input is result. Output is the exit and both streams.
+    String reportOf(def result) {
+        return "exit ${result.code}\nstdout:\n${result.out}\nstderr:\n${result.err}"
+    }
+
+    // Remove a temporary checkout.
+    // Input is work. Output is none. A missing path is ignored.
+    void deleteTree(Path work) {
+        if (work == null || !Files.exists(work)) {
+            return
+        }
+        work.toFile().deleteDir()
+    }
+}

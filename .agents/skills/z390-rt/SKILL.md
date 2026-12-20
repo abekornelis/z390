@@ -27,6 +27,8 @@ The z390 test suite, in all three variants, is exempt from having test cases. Th
 
 Gradle starts the suite in `z390test/`. That is the test JVM's directory. `callZ390` runs the assembler, linker, and execution engine with `project_root` as their directory. Locally `project_root` is the parent of `z390test/`. On the GitHub Action `Z390_PROJECT_ROOT` points at the unpacked distribution. A path the test opens comes from `basePath()`, which makes it absolute from `project_root`. A relative path the assembler or the execution engine opens is resolved from `project_root`. A path that names a machine, or that treats `z390test/` as the assembler's directory, does not belong in a test.
 
+A groovy test run uses the Gradle distribution named by `z390test/gradle/wrapper/gradle-wrapper.properties`. When that distribution is already unpacked in the Gradle user home, the run uses that local copy. The Gradle user home is `GRADLE_USER_HOME` when that variable is set, and otherwise the default Gradle user home of the machine. When `GRADLE_USER_HOME` is set and that directory does not hold the unpacked distribution, and the default Gradle user home does hold it, the run uses the default Gradle user home. When the unpacked distribution is absent from the Gradle user home in use, the wrapper may download it.
+
 ## Regression testing (`.RT` files)
 
 `*.RT` files are expected to contain regression testing scripts. These rely on the interactive testing facility, which can be started with the option `test(<ddname>)`, where `<ddname>` is the name of an environment variable holding the exact path and filespec of the script.

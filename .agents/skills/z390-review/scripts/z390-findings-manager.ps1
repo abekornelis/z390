@@ -86,7 +86,11 @@ function ConvertTo-WindowsArg {
 # trailing line ending removed. A missing gh, a start failure, or a
 # nonzero exit writes z390-findings-manager: on stderr and exits 8.
 # It does not change the caller's directory.
-# Locals are gh, psi, parts, proc, outTask, errTask, code, stdout, stderr, and shown.
+# Locals are gh, the gh.exe command; psi, the process start info; parts,
+# the quoted argument list; proc, the started process; outTask, the stdout
+# reader; errTask, the stderr reader; code, gh's exit code; stdout, gh's
+# stdout; stderr, gh's stderr; and shown, the arguments written on a
+# failed run.
 # It finds gh.exe, starts it with quoted arguments, and returns stdout when the exit is 0.
 function Invoke-Gh {
     param([string[]]$GhArgs)

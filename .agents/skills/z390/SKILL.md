@@ -266,6 +266,8 @@ A bash runner is executable, as the other runners in its directory are.
 
 A plain-text file ends with a line-end marker (CR, LF, or CRLF). `bash/checktextfiles` reports a text file that does not. Which files are text is decided by `.gitattributes`.
 
+A path in this repository never contains embedded whitespace.
+
 A z390 source is BOM-less UTF-8, and each character is one byte, except a file whose name marks it EBCDIC. That requirement extends to the inputs and outputs of z390-config `get` and `set`. z390-config rejects a BOM and a character that is not a single byte before the value is stored.
 
 A plain-text file must not contain a byte below `0x20` other than CR, LF, HT, VT, FF, DC1, and EM. `bash/checktextfiles` reports a disallowed control byte or a missing final line ending. `bat/BLDJAR.BAT` runs `bat/CheckTextFiles.PS1` for that check during the build. Those scripts do not report a BOM or a byte at or above `0x80`. This change does not close that gap in those scripts.

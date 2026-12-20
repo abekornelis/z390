@@ -91,8 +91,9 @@ $seen = 0
 # Write a gh.cmd stand-in into a directory.
 # Input is Dir. Output is none. It writes gh.cmd in that directory. It has
 # no other side effects.
-# Locals are cmd, utf8, and text. The stand-in writes the arguments to
-# args, types out and err, and exits with the prepared code.
+# Locals are cmd, the gh.cmd text; utf8, the UTF-8 encoding with no BOM;
+# and text, that command text with CRLF line endings. The stand-in writes
+# the arguments to args, types out and err, and exits with the prepared code.
 function New-GhCmd {
     param([string]$Dir)
     $cmd = @'
@@ -193,7 +194,9 @@ function ConvertTo-WindowsArg {
 # Input is Root and Relative. Output is true when Relative is empty, rooted,
 # contains .., or resolves outside Root, and false when it stays inside. It
 # has no side effects.
-# Locals are seg, rootFull, full, and prefix. The comparison ignores case.
+# Locals are seg, one path segment; rootFull, the full root path; full, the
+# resolved relative path; and prefix, rootFull with a trailing slash. The
+# comparison ignores case.
 function Test-PathLeaves {
     param([string]$Root, [string]$Relative)
     if ([string]::IsNullOrEmpty($Relative)) { return $true }
@@ -215,7 +218,11 @@ function Test-PathLeaves {
 # It writes OutFile and ErrFile.
 # When Feed is set it reads that file into the process and restores the
 # console input encoding. It has no other side effects.
-# Locals are psi, parts, a, oldInput, proc, outTask, errTask, bytes, and utf8.
+# Locals are psi, the process start info; parts, the quoted argument list;
+# a, one case argument; oldInput, the console input encoding before Feed;
+# proc, the started process; outTask, the stdout reader; errTask, the
+# stderr reader; bytes, the Feed file bytes; and utf8, the UTF-8 encoding
+# used to write the captures.
 # It builds the process, then starts it, feeds stdin, and writes the captures.
 function Start-Checked {
     param(
@@ -275,9 +282,11 @@ function Start-Checked {
 # Read cases.txt into a list of field maps.
 # Input is Path. Output is the list. A blank line or a comment line ends a
 # case. It reads the file and has no other side effects.
-# Locals are cases, map, line, idx, key, val, and repeat. A line with no
-# colon, or a line whose first character is :, is stored as __bad.
-# Repeated list fields become arrays.
+# Locals are cases, the case list; map, the current case fields; line, one
+# cases.txt line; idx, the index of the colon; key, the field name; val,
+# the field value; and repeat, the field names that may occur more than
+# once. A line with no colon, or a line whose first character is :, is
+# stored as __bad. Repeated list fields become arrays.
 function Read-Cases {
     param([string]$Path)
     # A blank line or a comment ends the current case. Other lines fill its field map.
@@ -313,8 +322,10 @@ function Read-Cases {
 # Return one fixtures.txt section, including its trailing line endings.
 # Input is Name. It reads checks/fixtures.txt. Output is the section text,
 # or null when the file or the section is absent. It reads fixtures.txt. It has no other side effects.
-# Locals are path, lines, want, capturing, found, buf, and line. A section
-# runs until the next marker.
+# Locals are path, the fixtures.txt path; lines, its lines; want, the
+# marker of the named section; capturing, true while that section is being
+# copied; found, true when that marker was seen; buf, the section text;
+# and line, one fixtures.txt line. A section runs until the next marker.
 function Get-FixtureBody {
     param([string]$Name)
     $path = Join-Path $checks 'fixtures.txt'
@@ -346,8 +357,11 @@ function Get-FixtureBody {
 # Input is Root. It reads checks/fixtures.txt. Output is none. It creates
 # files under Root. A path that leaves Root calls Fail-Run, which exits 8.
 # It has no other side effects.
-# Locals are path, lines, id, utf8, line, name, dest, and parent. A section
-# name without a slash is not a file.
+# Locals are path, the fixtures.txt path; lines, its lines; id, the current
+# slash section name; utf8, the UTF-8 encoding with no BOM; line, one
+# fixtures.txt line; name, the section identifier; dest, the file written
+# under Root; and parent, that file's directory. A section name without a
+# slash is not a file.
 function Write-PathSections {
     param([string]$Root)
     $path = Join-Path $checks 'fixtures.txt'

@@ -11,6 +11,7 @@ errorissymtests  - verify ISSYM error tests
 errorslatests    - verify SLA error tests
 runasmtests      - verifies assembler instruction execution
 runbr14owe       - verifies test IEFBR14 asm[l[g]] with Okay, Warning, Error variants
+runchecktextfiles - run *Changed cases of the text-file checker
 runcbltests      - verifies ZCOBOL instructions
 runcmdproc       - verifies internal command processor (shell calls)
 runcodepagetests - verifies usage of CODEPAGE issue #451

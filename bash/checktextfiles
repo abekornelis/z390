@@ -147,9 +147,10 @@ is_plain_text() {
 # tracked path. entry is one porcelain -z status record. xy is that
 # record's two-letter status. old is the rename or copy source, discarded.
 # rc is git's status. detail is git's stderr on one line.
+# seen is 1 when a path is already kept. prior is one kept path.
 # It reads git status --porcelain -z -uall, takes the path from each NUL
-# record, uses the new name of a rename, skips a path that is not an
-# existing file, and records the mode.
+# record, uses the new name of a rename or copy, skips a path that is not
+# an existing file, and records the mode.
 collect_changed() {
     if ! run_git "$tmp/status" "$tmp/status.err" status --porcelain -z -uall; then
         rc=$?
@@ -159,6 +160,8 @@ collect_changed() {
     fi
     : > "$tmp/changed"
     : > "$tmp/changed.raw"
+    # Read each porcelain -z record, keep the new name of a rename or copy,
+    # and write that path as a NUL record.
     while IFS= read -r -d '' entry || [ -n "$entry" ]; do
         if [ -z "$entry" ]; then
             continue
@@ -173,16 +176,33 @@ collect_changed() {
         if [ -z "$path" ]; then
             continue
         fi
-        printf '%s\n' "$path" >> "$tmp/changed.raw"
+        printf '%s\0' "$path" >> "$tmp/changed.raw"
     done < "$tmp/status"
-    if [ -f "$tmp/changed.raw" ]; then
-        LC_ALL=C sort -u "$tmp/changed.raw" > "$tmp/changed"
-    fi
-    while IFS= read -r path || [ -n "$path" ]; do
+    # Keep each changed path once. A path already written to changed is skipped.
+    # seen is 1 when this path is already in changed. prior is one kept path.
+    while IFS= read -r -d '' path || [ -n "$path" ]; do
         if [ -z "$path" ]; then
             continue
         fi
-        path=${path%$'\r'}
+        seen=0
+        if [ -s "$tmp/changed" ]; then
+            while IFS= read -r -d '' prior || [ -n "$prior" ]; do
+                if [ "$prior" = "$path" ]; then
+                    seen=1
+                    break
+                fi
+            done < "$tmp/changed"
+        fi
+        if [ "$seen" -eq 0 ]; then
+            printf '%s\0' "$path" >> "$tmp/changed"
+        fi
+    done < "$tmp/changed.raw"
+    # Keep a path that still exists as a file, look up its tracked mode, and
+    # record the path and mode for the later scan.
+    while IFS= read -r -d '' path || [ -n "$path" ]; do
+        if [ -z "$path" ]; then
+            continue
+        fi
         if [ ! -f "./$path" ]; then
             continue
         fi
@@ -229,6 +249,7 @@ elif [ "$#" -gt 1 ]; then
 fi
 
 if [ "$scope" = '*Changed' ]; then
+    # *Changed collects changed and untracked paths from porcelain -z.
     collect_changed
 else
     # *All scans every tracked file.

@@ -8,13 +8,29 @@
 # stdout and stderr are captured. A mismatch writes z390-runchecks: failed
 # and that directory, then exits 8.
 # It reads cases under this directory and writes temporary files for each
-# selftest run. It does not change the caller's directory.
-# It rejects arguments, runs each skill checks directory, then checks each
-# selftest catalog.
+# selftest run, including a CRLF copy of emptyexit. It does not change the
+# caller's directory.
+# It rejects arguments, runs each skill checks directory, checks each
+# selftest catalog, then checks a CRLF copy of emptyexit.
 
 set -e
 # LC_ALL keeps the script's text comparisons in the C locale.
 export LC_ALL=C
+
+# crlf_tmp is the temporary directory that holds the CRLF emptyexit copy.
+# Empty until that copy is created.
+crlf_tmp=
+
+# Remove the CRLF emptyexit copy when that directory was created.
+# Input is none. Output is none. It removes crlf_tmp when that path is set.
+# It has no other side effects.
+# It removes the temporary tree.
+cleanup_crlf() {
+  if [ -n "$crlf_tmp" ]; then
+    rm -rf "$crlf_tmp"
+  fi
+}
+trap cleanup_crlf EXIT
 
 # Report an error and stop.
 # Input is the message words in $*. Output is z390-runchecks: and that
@@ -98,5 +114,58 @@ for dir in "$root"/selftest/*/checks; do
   done < "$dir/expect.txt"
   rm -f "$out" "$err"
 done
+
+# CRLF copy of emptyexit. The stored catalog stays LF. The copy's cases.txt
+# is rewritten with CRLF. The same expect.txt lines must appear.
+crlf_tmp=$(mktemp -d) || fail "failed CRLF copy"
+if ! cp -R "$root/selftest/emptyexit" "$crlf_tmp/emptyexit"; then
+  fail "failed CRLF copy $crlf_tmp/emptyexit"
+fi
+# cases_crlf is the rewritten cases.txt. line is one cases.txt line.
+cases_crlf=$crlf_tmp/emptyexit/checks/cases.txt
+: > "$cases_crlf.out"
+while IFS= read -r line || [ -n "$line" ]; do
+  line=${line%$'\r'}
+  printf '%s\r\n' "$line" >> "$cases_crlf.out"
+done < "$root/selftest/emptyexit/checks/cases.txt"
+mv "$cases_crlf.out" "$cases_crlf"
+# dir is the copied checks directory. out and err are its captured stdout
+# and stderr. code is the runner's exit status. line, kind, and text are
+# one expect.txt field. hay is the captured stream that field names.
+dir=$crlf_tmp/emptyexit/checks
+out=$(mktemp)
+err=$(mktemp)
+bash "$runner" "$dir" >"$out" 2>"$err"
+code=$?
+if [ "$code" -ne 8 ]; then
+  rm -f "$out" "$err"
+  fail "failed CRLF copy $dir"
+fi
+while IFS= read -r line || [ -n "$line" ]; do
+  line=${line%$'\r'}
+  case "$line" in
+    ''|'#'*) continue ;;
+    powershell-*) continue ;;
+  esac
+  kind=${line%%:*}
+  text=${line#*:}
+  text=${text# }
+  case "$kind" in
+    stderr|bash-stderr) hay=$(cat "$err") ;;
+    stdout|bash-stdout) hay=$(cat "$out") ;;
+    *)
+      rm -f "$out" "$err"
+      fail "failed CRLF copy $dir"
+      ;;
+  esac
+  case "$hay" in
+    *"$text"*) ;;
+    *)
+      rm -f "$out" "$err"
+      fail "failed CRLF copy $dir"
+      ;;
+  esac
+done < "$dir/expect.txt"
+rm -f "$out" "$err"
 set -e
 exit 0

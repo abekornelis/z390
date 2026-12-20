@@ -1,0 +1,208 @@
+#!/bin/bash
+# runchecktextfiles: run the *Changed cases of bash/checktextfiles.
+# Input is none. Output is the checker report of each case, and a case
+# name on failure. Exit 0 when every case matches. A wrong exit or a
+# missing report line writes runchecktextfiles: and exits with that
+# checker status, or with 1 when the report text is wrong.
+# It creates and removes a temporary git checkout and a capture directory
+# outside that checkout, copies the checker and .gitattributes into the
+# checkout, and runs git there. It does not change the real clone.
+# It builds a baseline checkout, then runs each *Changed case.
+
+set -e
+
+# Restore the caller's directory and remove the temporary trees.
+# Input is none. Output is none. It changes back to caller_pwd and removes
+# work and cap when those paths are set. It has no other side effects.
+# It returns to the caller directory, then removes work and cap.
+cleanup() {
+    cd "$caller_pwd" 2>/dev/null || true
+    if [ -n "$work" ]; then
+        rm -rf "$work"
+    fi
+    if [ -n "$cap" ]; then
+        rm -rf "$cap"
+    fi
+}
+
+# Report a case failure and stop.
+# Input is the case name and the detail. Output is runchecktextfiles: and
+# that text on stderr. It exits with status, or with 1 when status is 0.
+# It has no other side effects.
+# It writes the line and exits.
+fail_case() {
+    printf '%s\n' "runchecktextfiles: $1: $2" >&2
+    if [ "$status" -eq 0 ]; then
+        exit 1
+    fi
+    exit "$status"
+}
+
+# Run git in the temporary checkout.
+# Input is the git arguments. Output is git's streams. A nonzero git exit
+# calls fail_case. GIT_DIR and GIT_WORK_TREE are unset for that command.
+# It runs git -C work.
+run_git() {
+    if ! env -u GIT_DIR -u GIT_WORK_TREE git -C "$work" "$@"; then
+        status=$?
+        fail_case git "git $* failed"
+    fi
+}
+
+# Write a text file in the temporary checkout.
+# Input is the relative path in $1 and the text in $2. Output is none.
+# It replaces that file. It has no other side effects.
+# It writes the bytes with printf.
+write_text() {
+    printf '%s' "$2" > "$work/$1"
+}
+
+# Run the copied checker.
+# Input is the checker argument. Output is the checker streams in out_file
+# and err_file. status is the checker exit. It has no other side effects.
+# It starts bash/checktextfiles from the temporary checkout.
+run_checker() {
+    set +e
+    bash "$work/bash/checktextfiles" "$1" >"$out_file" 2>"$err_file"
+    status=$?
+    set -e
+}
+
+# Require a checker exit.
+# Input is the case name and the expected exit. Output is none. A
+# different exit calls fail_case. It has no other side effects.
+# It compares status with the expected exit.
+need_status() {
+    if [ "$status" -ne "$2" ]; then
+        fail_case "$1" "exit $status expected $2"
+    fi
+}
+
+# Require text in the combined checker report.
+# Input is the case name and the text. Output is none. Missing text calls
+# fail_case. It has no other side effects.
+# It searches stdout and stderr.
+need_text() {
+    if ! grep -F -q -- "$2" "$out_file" "$err_file"; then
+        fail_case "$1" "missing $2"
+    fi
+}
+
+# Require that text is absent from the combined checker report.
+# Input is the case name and the text. Output is none. Present text calls
+# fail_case. It has no other side effects.
+# It searches stdout and stderr.
+need_absent() {
+    if grep -F -q -- "$2" "$out_file" "$err_file"; then
+        fail_case "$1" "unexpected $2"
+    fi
+}
+
+# caller_pwd is the directory this script was started from.
+caller_pwd=$(pwd)
+# work is the temporary checkout. Empty until it is created.
+work=
+# cap is the capture directory outside the checkout. Empty until created.
+cap=
+trap cleanup EXIT
+
+# repo is the z390 checkout that holds this runner.
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+
+for need in git bash; do
+    if ! command -v "$need" >/dev/null 2>&1; then
+        printf '%s\n' "runchecktextfiles: $need is required" >&2
+        exit 1
+    fi
+done
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/z390-checktext.XXXXXX") || {
+    printf '%s\n' 'runchecktextfiles: cannot create a temporary directory' >&2
+    exit 1
+}
+cap=$(mktemp -d "${TMPDIR:-/tmp}/z390-checktext-cap.XXXXXX") || {
+    printf '%s\n' 'runchecktextfiles: cannot create a temporary directory' >&2
+    exit 1
+}
+mkdir -p "$work/bash" "$work/bat"
+cp "$repo/.gitattributes" "$work/.gitattributes"
+cp "$repo/bash/checktextfiles" "$work/bash/checktextfiles"
+cp "$repo/bat/CheckTextFiles.PS1" "$work/bat/CheckTextFiles.PS1"
+chmod +x "$work/bash/checktextfiles"
+# out_file and err_file hold one checker run, outside the checkout.
+out_file=$cap/checker.out
+err_file=$cap/checker.err
+# status is the last checker or git exit.
+status=0
+
+# Build a committed baseline with one good text file.
+write_text keep.txt $'keep\n'
+run_git init
+run_git config user.email checktext@example.com
+run_git config user.name checktext
+run_git add -A
+run_git commit -m baseline
+
+# Clean committed tree. *Changed checks nothing.
+run_checker '*Changed'
+need_status clean 0
+need_text clean 'Checked 0'
+
+# One changed good text file.
+write_text keep.txt $'changed\n'
+run_checker '*Changed'
+need_status one 0
+need_text one 'Checked 1'
+
+# More than one changed good text file.
+write_text keep.txt $'keep\n'
+write_text two.txt $'two\n'
+run_git add -A
+run_git commit -m second
+write_text keep.txt $'keep-changed\n'
+write_text two.txt $'two-changed\n'
+run_checker '*Changed'
+need_status more 0
+need_text more 'Checked 2'
+
+# Unchanged tracked file with no final line ending.
+write_text keep.txt $'keep\n'
+write_text two.txt $'two\n'
+write_text noeol.txt noeol
+run_git add -A
+run_git commit -m noeol
+run_checker '*Changed'
+need_status unchanged 0
+need_absent unchanged noeol.txt
+run_checker '*All'
+need_status unchanged-all 1
+need_text unchanged-all noeol.txt
+
+# Changed file with no final line ending.
+write_text keep.txt keep
+run_checker '*Changed'
+need_status changed 1
+need_text changed keep.txt
+
+# Untracked file with no final line ending. Restore keep.txt to the
+# committed text first so *Changed names only the untracked file.
+write_text keep.txt $'keep\n'
+write_text fresh.txt fresh
+run_checker '*Changed'
+need_status untracked 1
+need_text untracked fresh.txt
+
+# Deleted tracked path is not unreadable.
+rm -f "$work/fresh.txt"
+rm -f "$work/two.txt"
+run_checker '*Changed'
+need_status deleted 0
+need_absent deleted Unreadable
+need_absent deleted two.txt
+
+# Argument other than *All or *Changed.
+run_checker NOPE
+need_status bad 8
+need_text bad 'usage:'
+
+exit 0

@@ -102,7 +102,8 @@ leaves_work() {
 # Classify a path as java, powershell, bash, or hunk.
 # Input is the path in $1. Output is that word on stdout. It has no side
 # effects.
-# Locals are path and base. A .java or .sh name selects the language.
+# Locals are path, the file path; and base, that path's file name. A .java
+# or .sh name selects the language.
 # A .ps1 suffix selects PowerShell without regard to case.
 # A path under bash/ is bash. Anything else is hunk.
 classify() {
@@ -123,10 +124,13 @@ classify() {
 # Input is none. It reads diff_file. Output is none. It appends to
 # file_path, the hunk arrays, and the added and deleted arrays. It has no
 # other side effects.
-# Locals are line, path, hdr, plus, start, count, slot, in_hunk, new_line,
-# current_hunk, dropped, and state. slot is the current kept file, or -1
-# when the file is dropped. dropped is 1 while the current section is left
-# out. state is BetweenFiles, AfterDiff, AfterOld, InFile, or InHunk.
+# Locals are line, one diff line; path, the new-file path; hdr, the hunk
+# header body; plus, the new-file range text; start, the new-file start;
+# count, the new-file line count; slot, the current kept file or -1 when
+# the file is dropped; in_hunk, 1 inside a hunk; new_line, the next
+# new-file line number; current_hunk, the current hunk index or -1;
+# dropped, 1 while the current section is left out; and state, BetweenFiles,
+# AfterDiff, AfterOld, InFile, or InHunk.
 # A diff header waits for the --- line. A +++ line after --- opens a file.
 # A later +++ line is content. A hunk header records the new-file range.
 # Added, deleted, and context lines advance the new-file line number.
@@ -276,8 +280,12 @@ trim() {
 # Take a Java method name from one source line.
 # Input is the line in $1. Output is the name on stdout and status 0, or
 # status 1 when the line is not a method declaration. It has no side effects.
-# Locals are t, code, before, name, rest, i, len, ch, depth, close, after,
-# and first.
+# Locals are t, the source line; code, that line without a trailing brace;
+# before, the text before the parenthesis; name, the candidate method
+# name; rest, the text after the opening parenthesis; i, the scan index;
+# len, the rest length; ch, one character; depth, the parenthesis depth;
+# close, the matching close index; after, the text after that close; and
+# first, the first word.
 # It rejects a line that is not a declaration, including a line whose first
 # word is new and a line whose name is Copyright and whose parentheses
 # contain only C, takes the name before the parenthesis, and accepts that name
@@ -417,9 +425,15 @@ read_lines() {
 # Find the closing brace of a routine, or report that it has none.
 # Input is the zero-based start line in $1 and the language in $2. It reads
 # lines. Output is two words on stdout: the one-based end line and 1 when a
-# brace was seen, or 0 0 when no brace was seen. It has no side effects.
-# Locals are start, lang, i, n, p, len, depth, seen, in_block, in_str, esc,
-# s, ch, next, and quote. depth counts braces outside strings and comments.
+# brace was seen, or 0 0 when no brace was seen. It reads lines. It has
+# no other side effects.
+# Locals are start, the zero-based start line; lang, the language; i, the
+# line index; n, the line count; p, the character index; len, the line
+# length; depth, the brace depth; seen, 1 when a brace was opened;
+# in_block, 1 inside a block comment; in_str, 1 inside a string; esc, 1
+# after a backslash; s, one source line; ch, one character; next, the
+# following character; and quote, the string quote character. depth counts
+# braces outside strings and comments.
 # It walks the source, skipping strings and comments, and returns when the
 # depth that was opened returns to zero.
 brace_span() {
@@ -508,8 +522,11 @@ brace_span() {
 # Report whether an added or deleted line falls in a line range of this file.
 # Input is the first line in $1 and the last line in $2. It reads slot and
 # the added and deleted arrays. Output is status 0 when a line falls in the
-# range, and status 1 when none does. It has no side effects.
-# Locals are s, e, i, and line. It checks added lines, then deleted lines.
+# range, and status 1 when none does. It reads slot and the added and
+# deleted arrays. It has no other side effects.
+# Locals are s, the first line; e, the last line; i, the array index; and
+# line, one added or deleted line number. It checks added lines, then
+# deleted lines.
 range_hits() {
   local s=$1 e=$2 i line
   i=0
@@ -538,7 +555,8 @@ range_hits() {
 # Write each remaining argument as a line of a file.
 # Input is the path in $1 and the lines in the remaining arguments. Output
 # is none. It replaces the file. It has no other side effects.
-# Locals are dest and row. An empty argument list leaves an empty file.
+# Locals are dest, the file path; and row, one line to write. An empty
+# argument list leaves an empty file.
 write_rows() {
   local dest=$1 row
   shift
@@ -553,8 +571,9 @@ write_rows() {
 # and the body file in $5. Output is the file, line, kind, and name lines,
 # the body, and a --- line, on stdout. It reads the body file. It has no
 # other side effects.
-# Locals are path, line, kind, name, body, and row. An empty body file
-# prints no body lines.
+# Locals are path, the file path; line, the block line; kind, the block
+# kind; name, the routine name; body, the body file path; and row, one
+# body line. An empty body file prints no body lines.
 emit_body() {
   local path=$1 line=$2 kind=$3 name=$4 body=$5 row
   printf 'file: %s\n' "$path"
@@ -575,9 +594,18 @@ emit_body() {
 # through emit_body. A path that leaves the working directory or an
 # unreadable file calls fail, which exits 8. It writes temporary body files
 # under work.
-# Locals are slot, path, lang, lines, the span arrays, the emit arrays, the
-# hunk arrays, i, nlines, name, span, end, braced, ln, j, h, a, rows, covered,
-# s, e, next, first, dest, and kind_word.
+# Locals are slot, the file index; path, the file path; lang, the language;
+# lines, the source lines; the span arrays, each routine's start, end,
+# braced flag, name, and next start; the emit arrays, each kept routine's
+# line, kind, name, body path, start, end, braced flag, and next start;
+# the hunk arrays, each outside hunk's line and body path; i, a line or
+# routine index; nlines, the source line count; name, one routine name;
+# span, the brace_span result; end, one routine end; braced, 1 when that
+# routine has braces; ln, one line number; j, a body or range index; h, a
+# hunk index; a, an added-line index; rows, one body; covered, 1 when a
+# line is inside a kept routine; s, a range start; e, a range end; next,
+# the following routine start; first, the first outside line; dest, a
+# temporary body path; and kind_word, function or method.
 # It records each routine, keeps those the diff hits, collects added lines
 # outside them, and prints both in line order.
 emit_parsed() {
@@ -764,7 +792,9 @@ emit_parsed() {
 # added arrays. Output is one hunk block per hunk that added lines, on
 # stdout. A path that leaves the working directory calls fail, which exits 8.
 # It writes temporary body files under work. It has no other side effects.
-# Locals are slot, path, h, a, first, dest, and rows.
+# Locals are slot, the file index; path, the file path; h, a hunk index;
+# a, an added-line index; first, the first added line of that hunk; dest,
+# a temporary body path; and rows, that hunk's added lines.
 # It rejects a leaving path, then walks this file's hunks, writes the added
 # lines, and prints each hunk.
 emit_hunks() {

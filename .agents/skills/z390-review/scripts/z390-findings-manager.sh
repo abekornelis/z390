@@ -24,8 +24,10 @@ fail() {
 # Input is the gh command words in $@. Output is none. On success it sets
 # GH_OUT to gh's stdout. On failure it writes z390-findings-manager: on
 # stderr, copies gh's stdout and stderr there, and exits 8.
-# Locals are out_file, err_file, rc, and quoted. out_file and err_file are
-# temporary files, removed before return.
+# Locals are out_file, the stdout capture path; err_file, the stderr
+# capture path; rc, gh's exit status; and quoted, the command words for
+# the failure line. out_file and err_file are temporary files, removed
+# before return.
 # It runs the command, and on a zero exit copies stdout into GH_OUT.
 run_gh() {
   local out_file err_file rc quoted

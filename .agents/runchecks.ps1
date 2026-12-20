@@ -104,8 +104,11 @@ foreach ($dir in $dirs) {
 # $runner. Output is none on success. A mismatch
 # writes z390-runchecks: on stderr and exits 8. It writes and deletes two
 # temporary files for the runner's stdout and stderr.
-# Locals are outFile, errFile, proc, outText, errText, raw, line, mark,
-# kind, text, and hay.
+# Locals are outFile, the stdout capture path; errFile, the stderr capture
+# path; proc, the runner process; outText, the captured stdout; errText,
+# the captured stderr; raw, one expect.txt line; line, that line without a
+# trailing CR; mark, the index of the colon; kind, the field name; text,
+# the expected text; and hay, the captured stream that field names.
 # It starts the runner, then matches each expect.txt field against the
 # captured stream. Lines for the bash flavour are skipped.
 function Test-Catalog {
@@ -156,7 +159,9 @@ foreach ($dir in $catalogs) { Test-Catalog $dir }
 # Output is none on success. A wrong exit or a
 # wrong trace line writes z390-runchecks: on stderr and exits 8. It writes
 # and deletes two temporary files.
-# Locals are outFile, errFile, proc, errText, and has.
+# Locals are outFile, the stdout capture path; errFile, the stderr capture
+# path; proc, the runner process; errText, the captured stderr; and has,
+# whether that stderr contains the trace line.
 # It starts the runner and looks for z390-checks: trace on stderr.
 function Test-Trace {
     param([string[]]$TraceArgs, [bool]$WantTrace)
