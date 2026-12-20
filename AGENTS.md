@@ -1,6 +1,6 @@
 # Agents
 
-Read `.agents/skills/z390/SKILL.md` before z390 work. A rule stated there applies even when this file does not repeat it.
+Read `.agents/skills/z390/SKILL.md` before z390 work. When that work changes or reviews code or a script, also read `.agents/skills/z390-coding/SKILL.md`. A rule stated in those files applies even when this file does not repeat it.
 
 The skills live in `.agents/skills/`. The map of that suite is `.agents/README.md`.
 
