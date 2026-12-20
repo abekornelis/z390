@@ -51,6 +51,8 @@ Separate what is decided from what is still open. An open choice is a question i
 
 Name the companion work the z390 skill requires for this change, including tests, both script flavours, maintenance marks, comments, and doc updates when that skill requires them.
 
+When the change creates a bash file, the plan names that file and states that its stored mode is executable. The plan names `git ls-files -s` for that path as the check, and a stored mode other than `100755` as the failed result.
+
 When the change adds or edits a routine, a block, a data area, a script variable, or a Java variable, the plan names the comment work the z390 skill requires for that code. The plan does not draft each comment sentence. Build composes those comments.
 
 When the change makes an LLM-suite case or fixture unneeded under `.agents/skills/z390-llm/SKILL.md`, the plan names that case and that fixture as a drop. The z390 skill points at that file for LLM suite rules.
