@@ -89,7 +89,7 @@ The parent pastes each named section in full, including its heading.
 - Lens 3: Terminology; Diagnostics; zVSAM; Documentation
 - Lens 4: Instruction and assembler definitions; Return codes; Diagnostics; Opcode tables; Automated regression testing (Groovy); zCobol compile; Saved results; Execution options
 - Lens 5 completeness: Instruction and assembler definitions; Complete instruction support; Opcode tables; Build procedure; Script conventions (`.BAT` and bash); Diagnostics; Return codes; Directory options; zCobol compile
-- Lens 5 over-engineering: Over-engineering; Routine comments
+- Lens 5 over-engineering: Over-engineering; Diagnostics; Routine comments
 - Lens 5 four-look search: Automated regression testing (Groovy)
 - Lens 5 copy: Routine comments
 - Lens 6: Terminology

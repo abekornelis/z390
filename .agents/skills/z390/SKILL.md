@@ -137,7 +137,7 @@ A change does not add needless complexity.
 
 Do not build for a transitional state that is theoretical and not expected to surface in practice. A case the change can reach is still handled. That includes the first, the last, none, and more than one where the change has a range, a count, or an absent case.
 
-Do not give an error a separate path for each situation when one catch-all meets the request. There is no generic rule for whether a distinct error text, or a remaining net around another handler, is a separate path. When that question is due, ask the analyst. Do not choose.
+Do not give an error a separate path for each situation when one catch-all meets the request. A distinct error text that uses detail already available in the code is not a separate path. A remaining net around another handler is acceptable when it serves as that catch-all and it meets the restrictions in this section. Extra code that analyzes an error only to enrich the message is over-engineering. The Diagnostics section states that rule.
 
 A function, routine, or method that is too small creates a maze instead of structure. Do not split logic that way.
 
@@ -188,6 +188,8 @@ A comment the change adds or edits is complete, correct, and current. It matches
 ### Diagnostics
 
 When code hits an error, it issues an error message. This applies to assembler, macros, COBOL, Java, scripts, and any other code. The message states the error that occurred. It is uniquely tied to the source location where the issue originated.
+
+When code detects or catches an error, the message holds sufficient detail for the analyst or the user to understand the issue and solve it. Diagnostic information is not discarded. Detail already available in the code is used to make the message to the point. When an error occurs, no additional code analyzes the issue in order to provide more detailed error information.
 
 In assembler and macros, that message is an MNOTE. Each error condition has its own MNOTE text. A condition is not skipped with no MNOTE.
 
