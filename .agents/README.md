@@ -9,6 +9,9 @@ A skill that generates a script writes that script to `build/` in the clone. Whe
 | Skill | Role |
 | --- | --- |
 | `skills/z390` | Ecosystem reference for every other skill |
+| `skills/z390-hlasm` | HLASM instruction, assembler, directory-option, and assembly/linkage rules |
+| `skills/z390-cobol` | zCobol compile rules |
+| `skills/z390-cics` | zCics DFHRESP/DFHVALUE rules and the zCICS documentation pointer |
 | `skills/z390-llm` | LLM skill-set rules, generated scripts, and the LLM suite |
 | `skills/z390-rt` | Product regression rules for groovy, bat, bash, and `.RT` files |
 | `skills/z390-config` | Stores and retrieves one string for a named item |

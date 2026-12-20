@@ -18,7 +18,7 @@
 #
 # With no arguments, or with *All, tracked paths come from git ls-files.
 # An omitted argument means *All. *Changed collects paths from
-# git status --porcelain -uall. A gitignored path stays out.
+# git status --porcelain -z -uall. A gitignored path stays out.
 # A deleted path is skipped. Only paths that still exist as files are
 # checked. An untracked regular file is kept with mode 100644.
 # Any other argument is rejected. Attribute values come from
@@ -282,7 +282,7 @@ function Invoke-GitRaw {
 #   purpose: *All returns tracked index entries. *Changed returns files
 #            changed since HEAD, plus untracked files that are not gitignored.
 #   flow:    *All reads git ls-files -s -z. *Changed reads
-#            git status --porcelain -uall, then git ls-files -s -z -- for
+#            git status --porcelain -z -uall, then git ls-files -s -z -- for
 #            each remaining path. Both scopes parse each ls-files record as
 #            mode object stage, tab, path. A *Changed rename keeps the new
 #            name. A *Changed path that is not an existing file is skipped.
@@ -292,20 +292,28 @@ function Get-FileEntries([string]$Repo, [string]$Scope) {
     # entries is the result list of Mode, Path, and PathBytes.
     $entries = New-Object System.Collections.Generic.List[object]
     if ($Scope -eq '*Changed') {
+        # *Changed reads porcelain -z records, keeps the new name of a
+        # rename or copy, and skips a path that is not an existing file.
         # seen keeps each path once. names is the porcelain path list.
         $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
         $names = New-Object System.Collections.Generic.List[string]
-        # statusRaw is the porcelain listing. statusText is that listing as text.
-        $statusRaw = Invoke-GitRaw -Repo $Repo -GitArgs @('status', '--porcelain', '-uall')
-        $statusText = [System.Text.Encoding]::UTF8.GetString($statusRaw)
-        # line is one porcelain status record.
-        foreach ($line in ($statusText -split '\r?\n')) {
-            if ([string]::IsNullOrEmpty($line) -or $line.Length -lt 4) { continue }
-            # path is the porcelain path. arrow is the rename separator, when present.
-            $path = $line.Substring(3) -replace '\\', '/'
-            $arrow = $path.LastIndexOf(' -> ')
-            if ($arrow -ge 0) {
-                $path = $path.Substring($arrow + 4)
+        # statusRaw is the porcelain -z listing. parts is each NUL record.
+        $statusRaw = Invoke-GitRaw -Repo $Repo -GitArgs @('status', '--porcelain', '-z', '-uall')
+        $parts = Split-OnNul -Data $statusRaw
+        # i walks the NUL records. record is one porcelain status record.
+        $i = 0
+        while ($i -lt $parts.Count) {
+            $record = $parts[$i]
+            $i++
+            if ($record.Length -lt 4) { continue }
+            # pathBytes is the path after the two-letter status and space.
+            $pathBytes = New-Object byte[] ($record.Length - 3)
+            [Array]::Copy($record, 3, $pathBytes, 0, $pathBytes.Length)
+            # path is the porcelain path, with backslashes turned into slashes.
+            $path = (Convert-GitText $pathBytes) -replace '\\', '/'
+            # A rename or copy record is followed by the source path. Keep the new name.
+            if ($record[0] -eq 82 -or $record[0] -eq 67 -or $record[1] -eq 82 -or $record[1] -eq 67) {
+                if ($i -lt $parts.Count) { $i++ }
             }
             if ([string]::IsNullOrEmpty($path)) { continue }
             if ($seen.Add($path)) { $names.Add($path) }
@@ -360,6 +368,7 @@ function Get-FileEntries([string]$Repo, [string]$Scope) {
             })
         }
     } else {
+        # *All reads every tracked path from git ls-files -s -z.
         # raw is the ls-files -s -z listing of every tracked path.
         $raw = Invoke-GitRaw -Repo $Repo -GitArgs @('ls-files', '-s', '-z')
         # record is one ls-files record.
@@ -471,6 +480,7 @@ function Test-PlainText($Attrs) {
     return ($eol -eq 'lf' -or $eol -eq 'crlf')
 }
 
+# repo is the checkout root that holds .git and .gitattributes.
 $repo = Get-RepoRoot
 if (-not (Test-Path -LiteralPath (Join-Path $repo '.gitattributes') -PathType Leaf)) {
     Write-Err "No .gitattributes in $repo"
@@ -495,6 +505,7 @@ if ($null -ne $Arg -and $Arg.Count -eq 1) {
     exit 8
 }
 
+# entries is the Mode, Path, and PathBytes list for the chosen scope.
 $entries = Get-FileEntries -Repo $repo -Scope $scope
 $attrsByPath = Get-AttributeMap -Repo $repo -Entries $entries
 

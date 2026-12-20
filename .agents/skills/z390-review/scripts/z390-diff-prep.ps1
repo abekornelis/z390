@@ -73,13 +73,14 @@ function Test-DropPath {
 
 # Classify a path as java, powershell, bash, or hunk.
 # Input is Path. Output is that word. It has no side effects.
-# Local base is the file name. A .java, .ps1, or .sh name selects the
-# language. A path under bash/ is bash. Anything else is hunk.
+# Local base is the file name. A .java or .sh name selects the language.
+# A .ps1 suffix selects PowerShell without regard to case.
+# A path under bash/ is bash. Anything else is hunk.
 function Get-FileKind {
     param([string]$Path)
     $base = [IO.Path]::GetFileName($Path)
     if ($base.EndsWith('.java')) { return 'java' }
-    if ($base.EndsWith('.ps1')) { return 'powershell' }
+    if ($base.EndsWith('.ps1', [StringComparison]::OrdinalIgnoreCase)) { return 'powershell' }
     if ($base.EndsWith('.sh')) { return 'bash' }
     if ([regex]::IsMatch($Path, '(^|/)bash/')) { return 'bash' }
     return 'hunk'

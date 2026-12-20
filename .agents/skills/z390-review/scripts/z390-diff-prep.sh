@@ -82,14 +82,17 @@ drop_path() {
 # Report whether a path is absolute or contains a parent segment.
 # Input is the path in $1. Output is status 0 when it leaves the working
 # directory, and status 1 when it stays inside. It has no side effects.
-# It matches a parent segment, a leading slash, a drive letter, or a
-# leading backslash.
+# Local slash_path is the path with each backslash turned into a slash.
+# It converts backslashes, then matches a parent segment, a leading slash,
+# or a drive letter.
 leaves_work() {
-  case "$1" in
-    ..|../*|*/..|*/../*|*\\..|*\\..\\*|*\\../*|..\\*)
+  local slash_path
+  slash_path=$(printf '%s' "$1" | tr '\\' '/')
+  case "$slash_path" in
+    ..|../*|*/..|*/../*)
       return 0
       ;;
-    /*|[A-Za-z]:*|\\*)
+    /*|[A-Za-z]:*)
       return 0
       ;;
   esac
@@ -99,14 +102,15 @@ leaves_work() {
 # Classify a path as java, powershell, bash, or hunk.
 # Input is the path in $1. Output is that word on stdout. It has no side
 # effects.
-# Locals are path and base. A .java, .ps1, or .sh name selects the language.
+# Locals are path and base. A .java or .sh name selects the language.
+# A .ps1 suffix selects PowerShell without regard to case.
 # A path under bash/ is bash. Anything else is hunk.
 classify() {
   local path=$1 base
   base=${path##*/}
   case "$base" in
     *.java) printf '%s\n' java; return ;;
-    *.ps1) printf '%s\n' powershell; return ;;
+    *.[Pp][Ss]1) printf '%s\n' powershell; return ;;
     *.sh) printf '%s\n' bash; return ;;
   esac
   case "$path" in

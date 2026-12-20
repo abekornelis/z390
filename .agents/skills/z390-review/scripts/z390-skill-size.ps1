@@ -77,6 +77,7 @@ if ($fileArg.Length -eq 0) { Fail-Run '--file is required' }
 $scriptDir = Split-Path -Parent $PSCommandPath
 $cloneRoot = (Resolve-Path (Join-Path $scriptDir '..\..\..\..')).Path
 # Normalize an absolute --file as given. Join a relative --file to the clone root, then normalize.
+# target is the normalized path of --file.
 if ([IO.Path]::IsPathRooted($fileArg)) {
     $target = [IO.Path]::GetFullPath($fileArg)
 } else {

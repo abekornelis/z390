@@ -56,6 +56,7 @@ fi
 # slash_path is the input with backslashes turned into slashes.
 # prefix is a leading slash, a drive, or empty. parts holds kept segments.
 # part is one segment. last is the current stack length.
+# old_ifs holds IFS while the path is split on slash.
 normalize_path() {
   local slash_path prefix part last old_ifs
   local parts
@@ -115,6 +116,7 @@ normalize_path() {
 script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 clone_root=$(CDPATH= cd -- "$script_dir/../../../.." && pwd)
 # Normalize an absolute --file as given. Join a relative --file to the clone root, then normalize.
+# target is the normalized path of --file.
 case $file_arg in
   /*|\\*|[A-Za-z]:*)
     target=$(normalize_path "$file_arg")
@@ -123,6 +125,7 @@ case $file_arg in
     target=$(normalize_path "$clone_root/$file_arg")
     ;;
 esac
+# root_norm is the normalized clone root.
 root_norm=$(normalize_path "$clone_root")
 case $target in
   "$root_norm"|"$root_norm"/*)

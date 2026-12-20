@@ -3,13 +3,13 @@ name: z390
 description: >-
   Provides z390 assembler ecosystem context: upstream repositories, code architecture
   (Java core, HLASM/macros/copy members), assembly/linkage output (.OBJ/.PRN,
-  .390/.LST), how DFHRESP/DFHVALUE resolve in assembler vs zCobol, .BAT
+  .390/.LST), .BAT
   versus bash script conventions (tracing, argument case, and .BAT entry/exit
   structure), the expectation that both bash and bat/PowerShell scripts are
   provided so a machine that can run either flavour can run the product,
   and the manuals and optable that define instruction results
   and assembler behavior. A clone's path comes from the analyst, through z390-config. Use when the
-  user mentions z390, zCobol, cobol, zCics, cics, DFHRESP, DFHVALUE, zVSAM, vsam, NIST, NIST COBOL,
+  user mentions z390, zCobol, cobol, zCics, cics, zVSAM, vsam, NIST, NIST COBOL,
   nistcobol85, z390Archive, www.z390.org, www.z390.info,
   comparing or converting z390 .BAT and bash scripts, Principles
   of Operation, HLASM, an optable, an instruction's result, complete support
@@ -86,42 +86,11 @@ z390 SVC numbers are z390's own services. They are not z/OS SVC numbers. A progr
 
 ## Instruction and assembler definitions
 
-When an IBM manual is needed and the chat does not already state where it is, obtain the location from z390-config. Do not ask that question in this skill. Pass the item name and the question below. The question does not suggest a path. Use the string z390-config returns. The copy on the local machine is the one to use. An older edition may no longer be on the IBM site. The latest edition applies.
-
-- `book.Principles of Operation`, question `Where is the Principles of Operation on your machine?`
-- `book.HLASM Language Reference`, question `Where is the HLASM Language Reference on your machine?`
-- `book.HLASM Programmer's Guide`, question `Where is the HLASM Programmer's Guide on your machine?`
-
-A manual that is not one of those three uses `book.` followed by the title, character for character, and the question `Where is the <title> on your machine?` The title in the item name is the title used for that book.
-
-The result of an executed instruction is defined by IBM's Principles of Operation (PoP, as it is usually called). When an instruction's function or definition has changed over time, the optable in force selects the architecture level and therefore the edition. `tz390` uses that optable to decide which opcode definition is active.
-
-Assembler behavior has its own authorities. The HLASM Language Reference defines the language. The HLASM Programmer's Guide clarifies how those rules are applied. A change to what the assembler accepts is judged against those books. A change to the effect of an executed instruction is judged against the Principles of Operation for the optable in force.
-
-Assembler character data is EBCDIC unless the source asks for ASCII. A character constant produces EBCDIC. A built-in character function that returns a character produces EBCDIC. A byte above `X'7F'` is that unsigned byte in the character. Sign-extending it replaces the character. The ASCII option makes an ordinary `C'...'` constant ASCII. `C!...!` and `CE'...'` are EBCDIC even when that option is on. `C"..."` and `CA'...'` are ASCII regardless of the option. Those forms choose the ASCII side or the EBCDIC side. The code page in force supplies the bytes on the side they select.
-
-The bytes on each side come from the `CODEPAGE` option. The default is `CODEPAGE(ISO-8859-1+IBM1047)`. `NOCODEPAGE` uses the built-in tables. A character constant maps the source character through the ASCII-to-EBCDIC table for the code page in force. `X2C` maps the unsigned hex byte through the EBCDIC-to-ASCII table for that code page. Under IBM1047, and on the usual EBCDIC pages that map the digits the same way, `X2C('F1')` is the character `'1'`. A different EBCDIC code page changes the byte stored for a character those pages do not share, including a byte above `X'7F'`.
-
-The Principles of Operation describe the effects of each instruction on registers, memory, and the PSW. Those effects include the condition code, interruption codes, and any other status the instruction changes. The effects differ by instruction. They are the result. A test that checks the condition code an instruction sets, sets a different condition code first, so a code that was already set cannot pass.
-
-An operation z390 does not fully implement leaves a named program interruption. The code and the test say which one. That interruption is the result.
-
-An undefined instruction, and an instruction z390 does not implement, abends S0C1. `exec_pz390` sets `psw_check` and sets `psw_pic` to `psw_pic_oper` (`0x0c1`) before the opcode case. A case that completes clears `psw_check`. A case that leaves `psw_check` set abends S0C1.
-
-A privileged instruction raises the privileged-operation interruption (`0C2`). `psw_pic_priv` is `0x0c2`. In problem state the case calls `set_psw_check(psw_pic_priv)`.
-
-Where the Principles of Operation state that a special-operation exception occurs, the abend is S0D3. `psw_pic_spec_op` is `0x0d3`. The case clears `psw_check`, calls the setup for that instruction format, and calls `set_psw_check(psw_pic_spec_op)`. `TRAP2`, `SSAR`, `MSTA`, `TRAP4`, `STGSC`, and `LGSC` follow that pattern in `pz390`. A new case for a special-operation exception uses that same call.
+Instruction and assembler definitions are in `.agents/skills/z390-hlasm/SKILL.md`. Follow that file for those rules.
 
 ## Complete instruction support
 
-Complete support for an instruction requires four elements.
-
-- **Definition.** In `tz390`, in the pertinent optable or optables. Optables are organized incrementally, by PoP release, and are ordered by the hex opcode of the instructions being defined. Optables are listed with the `LIST` suboption of the `optable` or `machine` option in effect.
-- **Assembly.** In `az390` each implemented opcode has a branch on a switch statement that contains the code to assemble that instruction from source code.
-- **Execution.** In `pz390` each implemented opcode has a branch on a switch statement that contains the code to execute that instruction.
-- **Trace.** In trace mode, execution is traced. Each instruction is defined with a trace code that defines how the trace entry is formatted. The code for implementing each trace option must exist, or tracing will fail.
-
-All opcode tables are currently complete and valid. For newer optables, the remaining support is largely lacking.
+Complete instruction support is in `.agents/skills/z390-hlasm/SKILL.md`. Follow that file for those rules.
 
 ## Opcode tables
 
@@ -307,7 +276,7 @@ An EBCDIC-encoded file must have that encoding expressed in its file name, as `E
 
 ## Directory options
 
-A directory option replaces the directories already set, unless the value starts with `+`. A leading `+` appends to the directories already set. Directories in one value are separated by `+`. The default macro directory is `mac`.
+Directory options are in `.agents/skills/z390-hlasm/SKILL.md`. Follow that file for those rules.
 
 ## Automated regression testing (Groovy)
 
@@ -319,13 +288,7 @@ Product regression rules for the groovy suite, the bat and bash collections that
 
 ## zCobol compile
 
-A zCobol compile uses `cblc`, `cblcl`, or `cblclg`. The macro step passes `BAL`, `NOLISTCALL`, and `MAXGBL(1500000)`. `SYSMAC` is `zcobol/mac` followed by `mac`, and that value replaces the default. `SYSCPY` names the source directory and `zcobol/cpy`. The groovy `cblc` helper also names `zcobol/mac` on `SYSCPY`. `cblclg` passes `SYS390` on the run step. The groovy helper sets `SYS390` to `zcobol/lib` and the source directory. The bat and bash scripts pass `@zcobol/opt/CBLOPT` and append `SYSCPY` and `SYS390` with a leading `+`.
-
-A test that omits this compile is not the compile these commands run. Options passed after the helper's options are processed later, so a directory option without `+` replaces the path the helper set.
-
-The compile commands are `cblc`, `cblcl`, and `cblclg`. `doc/user_guide/zCOBOL/commands.md` has a heading `zc390clg`, and `zcobol/demo/U.txt` calls that name. `bat/` and `bash/` have no script by that name. There is no `z390clg`.
-
-Assembling with the zCobol `TRACE` option changes the load module and its offsets. Trace an already-built module with the debug script, and pass `sys390` with a leading `+`. `doc/contributing/contributing_zcobol.md` describes that case.
+zCobol compile is in `.agents/skills/z390-cobol/SKILL.md`. Follow that file for those rules. The NIST suite stays in `.agents/skills/nist/SKILL.md`.
 
 ## Saved results
 
@@ -353,45 +316,11 @@ Product regression rules for the groovy suite, the bat and bash collections that
 
 ## Assembly and linkage output
 
-| Phase | Primary output | Listing |
-|-------|----------------|---------|
-| Assembly | `.OBJ` (object code) | `.PRN` |
-| Linkage | `.390` (load module) | `.LST` |
-
-The step log is `.ERR`. The execution log is `.LOG`. A compare of either file is defined under Saved results.
-
-### Listings and problem location
-
-- **`.PRN`** - reports offsets within each CSECT or RSECT.
-- **`.LST`** - reports the layout of all CSECTs/RSECTs in the final load module.
-
-To pinpoint a problem location:
-
-1. Use the load module's **`.LST`** file to find the relevant xSECT.
-2. Use that program's **`.PRN`** file to find the statement.
-
-If needed, use the **`mcall`** option to enrich the `.PRN` file with all macro entry/exit information.
+Assembly and linkage output is in `.agents/skills/z390-hlasm/SKILL.md`. Follow that file for those rules.
 
 ## DFHRESP / DFHVALUE resolution
 
-How `DFHRESP(...)` and `DFHVALUE(...)` resolve depends on the language path:
-
-### Assembler (HLASM / `az390`)
-
-- **Not** a macro or copy member. There is no `DFHRESP.MAC` / `COPY` for this in the normal assembler path.
-- `az390` rewrites `DFHRESP(name)` (and similarly `DFHVALUE(name)`) in expressions to a fixed literal such as `=F'0'` (RPI 626 and later RPIs adding codes).
-- Lookup tables live in `src/az390.java` (`dfhresp_type` / `dfhresp_lit`, and the DFHVALUE equivalents). Substitution happens in `calc_lit_or_exp()`.
-- Therefore `.PRN` / `.STA` typically show the source text still as `DFHRESP(...)` but do **not** list a DFHRESP macro/copy; object code uses the literal pool.
-- Programs like `rt/test/TESTCIC1.MLC` exercise these built-in substitutions and do not need `sysmac(cics+...)`.
-- `doc/user_guide/zCICS/zcics_intro.md` attributes this rewrite to mz390. The rewrite is in `az390`.
-
-### zCobol
-
-- DFHRESP values are handled in the zCobol macro/copy layer (e.g. `zcobol/mac/ZC_CALC.MAC` with `&DFHRESP_*` globals, and related copy members such as `zcobol/cpy/ZC_DFHRESP.CPY`), not via the `az390` expression rewrite used by pure assembler.
-
-### Practical tip
-
-- Missing DFHRESP in maclib listings is expected for assembler. To change or add a response code for assembler programs, update the tables in `az390.java` (and keep TESTCIC1 / related tests in sync). For COBOL, update the zCobol DFHRESP tables instead.
+DFHRESP / DFHVALUE resolution is in `.agents/skills/z390-cics/SKILL.md`. Follow that file for those rules.
 
 ## Repo layout (z390 checkout root)
 
@@ -439,7 +368,7 @@ The manuals live in `doc/`. Open the page for the area under change. This skill 
 - Java message inventory: `doc/user_guide/z390/z390_messages.md`. The rule for keeping it current is under Diagnostics.
 - Command index: `doc/user_guide/z390/commands.md` and `doc/user_guide/zCOBOL/commands.md`. The zCobol compile commands are under zCobol compile.
 - zCobol options and internals: `doc/user_guide/zCOBOL/zCOBOL_options.md` and `doc/user_guide/zCOBOL/zCOBOL_System_Programmer_Guide.md`. REPLACE, SORT, and STRING: `doc/design/zCOBOL/`.
-- zCICS behavior: the markdown guides under `doc/user_guide/zCICS/`. `doc/user_guide/zCICS/index.md` links several of those topics to PDFs on www.z390.org. Use the markdown files. Sequential-terminal operation: `doc/contributing/contribute_cics.md` and `doc/contributing/cics_regression_testing.md`.
+- zCICS behavior: the documentation pointer is in `.agents/skills/z390-cics/SKILL.md`. Follow that file for those rules.
 - zVSAM V1: `doc/user_guide/zVSAM/`. zVSAM V2 is early work in progress. Its design pages are under `doc/design/zVSAM/`. Open them for V2 work. They describe the design under construction.
 - Supplied macros: `doc/getting_started/macro_index.md` and `doc/reference/`.
 - Build, Java levels, Gradle invocations, `bash/bumpver`, and the GPL preamble: `doc/contributing/contribute_code.md`.

@@ -19,7 +19,7 @@
 #
 # With no arguments, or with *All, tracked paths come from git ls-files.
 # An omitted argument means *All. *Changed collects paths from
-# git status --porcelain -uall. A gitignored path stays out.
+# git status --porcelain -z -uall. A gitignored path stays out.
 # A deleted path is skipped. Only paths that still exist as files are
 # checked. An untracked regular file is kept with mode 100644.
 # Any other argument is rejected. Attribute values come from
@@ -41,6 +41,7 @@ set -u
 set -o pipefail
 
 caller_pwd=$(pwd)
+# tmp is the temporary directory this run owns. Empty until it is created.
 tmp=
 
 # cleanup
@@ -143,29 +144,30 @@ is_plain_text() {
 # $tmp/ls-one, and $tmp/ls-one.err. It reads git and the working tree.
 # path is one changed or untracked path. mode is its tracked mode, or
 # 100644 for an untracked regular file. record is the ls-files line for a
-# tracked path. line is one porcelain status record.
+# tracked path. entry is one porcelain -z status record. xy is that
+# record's two-letter status. old is the rename or copy source, discarded.
 # rc is git's status. detail is git's stderr on one line.
-# It reads git status --porcelain -uall, takes the path from each record,
-# uses the new name of a rename, skips a path that is not an existing file,
-# and records the mode.
+# It reads git status --porcelain -z -uall, takes the path from each NUL
+# record, uses the new name of a rename, skips a path that is not an
+# existing file, and records the mode.
 collect_changed() {
-    if ! run_git "$tmp/status" "$tmp/status.err" status --porcelain -uall; then
+    if ! run_git "$tmp/status" "$tmp/status.err" status --porcelain -z -uall; then
         rc=$?
         detail=$(tr '\n' ' ' < "$tmp/status.err" | sed 's/[[:space:]]*$//')
-        echo "git status --porcelain -uall failed ($rc): $detail" >&2
+        echo "git status --porcelain -z -uall failed ($rc): $detail" >&2
         exit 1
     fi
     : > "$tmp/changed"
     : > "$tmp/changed.raw"
-    while IFS= read -r line || [ -n "$line" ]; do
-        if [ -z "$line" ]; then
+    while IFS= read -r -d '' entry || [ -n "$entry" ]; do
+        if [ -z "$entry" ]; then
             continue
         fi
-        line=${line%$'\r'}
-        path=${line:3}
-        case $path in
-            *' -> '*)
-                path=${path##* -> }
+        xy=${entry:0:2}
+        path=${entry:3}
+        case $xy in
+            *R*|*C*)
+                IFS= read -r -d '' old || true
                 ;;
         esac
         if [ -z "$path" ]; then

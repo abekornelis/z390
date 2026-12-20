@@ -251,6 +251,7 @@ script: z390-diff-prep
 diff-file: plus.diff
 exit: 0
 stdout-contains: ++ marker
+stdout-lacks: +++ marker
 
 name: drop-plus
 script: z390-diff-prep
@@ -259,6 +260,20 @@ exit: 0
 stdout-contains: file: files/plus.txt
 stdout-contains: ++ marker
 stdout-lacks: file: marker
+stdout-lacks: +++ marker
+
+name: path-mixed
+script: z390-diff-prep
+diff-file: bs-mixed.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: ps1-upper
+script: z390-diff-prep
+diff-file: greetps-upper.diff
+exit: 0
+stdout-contains: function Greet
+stdout-contains: Write-Output hi
 
 name: ps-case
 script: z390-findings-manager
