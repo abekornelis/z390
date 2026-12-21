@@ -109,6 +109,7 @@ trap cleanup EXIT
 # repo is the z390 checkout that holds this runner.
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 
+# need is one required command name.
 for need in git bash; do
     if ! command -v "$need" >/dev/null 2>&1; then
         printf '%s\n' "runchecktextfiles: $need is required" >&2
@@ -199,6 +200,40 @@ run_checker '*Changed'
 need_status deleted 0
 need_absent deleted Unreadable
 need_absent deleted two.txt
+
+# Renamed file with no final line ending. *Changed names the new path.
+write_text old.txt old
+run_git add old.txt
+run_git commit -m old
+run_git mv old.txt new.txt
+run_checker '*Changed'
+need_status renamed 1
+need_text renamed new.txt
+need_absent renamed Unreadable
+
+# Copied file with no final line ending. Git status must report a copy.
+run_git config status.renames copies
+write_text source.txt $'source-copy-text\n'
+run_git add source.txt
+run_git commit -m source
+write_text copied.txt source-copy-text
+run_git add copied.txt
+# copy_status is the porcelain status of the temporary checkout.
+copy_status=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$work" status --porcelain) || {
+    status=$?
+    fail_case copy "git status --porcelain failed"
+}
+case "$copy_status" in
+    C*) ;;
+    *$'\n'C*) ;;
+    *)
+        status=1
+        fail_case copy "git status did not report a copy"
+        ;;
+esac
+run_checker '*Changed'
+need_status copied 1
+need_text copied copied.txt
 
 # Argument other than *All or *Changed.
 run_checker NOPE

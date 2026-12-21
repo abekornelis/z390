@@ -21,7 +21,7 @@ pushd %~dps0..\..
 
 rem work is the temporary checkout. cap holds the checker captures outside
 rem that checkout. host is powershell.exe, or pwsh when powershell.exe is
-rem absent.
+rem absent. status is the last checker or git exit.
 set work=%TEMP%\z390-checktext-%RANDOM%%RANDOM%
 set cap=%work%-cap
 set host=
@@ -107,6 +107,36 @@ if not "%status%"=="0" goto error
 call :needabsent deleted Unreadable || goto error
 call :needabsent deleted two.txt || goto error
 
+rem Renamed file with no final line ending. *Changed names the new path.
+<nul set /p "=old"> "%work%\old.txt"
+call :gitcmd add old.txt || goto error
+call :gitcmd commit -m old || goto error
+call :gitcmd mv old.txt new.txt || goto error
+call :checker "*Changed" || goto error
+if not "%status%"=="1" goto error
+call :needtext renamed new.txt || goto error
+call :needabsent renamed Unreadable || goto error
+
+rem Copied file with no final line ending. Git status must report a copy.
+call :gitcmd config status.renames copies || goto error
+> "%work%\source.txt" echo source-copy-text
+call :gitcmd add source.txt || goto error
+call :gitcmd commit -m source || goto error
+<nul set /p "=source-copy-text"> "%work%\copied.txt"
+call :gitcmd add copied.txt || goto error
+set GIT_DIR=
+set GIT_WORK_TREE=
+git -C "%work%" status --porcelain > "%cap%\copy.status" || goto error
+findstr /b /c:"C" "%cap%\copy.status" >nul
+if errorlevel 1 (
+    echo RUNCHECKTEXTFILES ERROR: copy git status did not report a copy
+    set status=1
+    goto error
+)
+call :checker "*Changed" || goto error
+if not "%status%"=="1" goto error
+call :needtext copied copied.txt || goto error
+
 rem Argument other than *All or *Changed.
 call :checker NOPE || goto error
 if not "%status%"=="8" goto error
@@ -116,11 +146,20 @@ rem -- all checks passed without issue
 set z_ReturnCode=0
 goto return
 
+rem Report a failed case and set the return code.
+rem Input is status, or ERRORLEVEL when status is unset. Output is the
+rem error line. z_ReturnCode is the status, or 1 when status is 0. It
+rem removes no files.
+rem It sets status when needed, chooses z_ReturnCode, and writes the line.
 :error
 if not defined status set status=%ERRORLEVEL%
 if "%status%"=="0" (set z_ReturnCode=1
             ) else (set z_ReturnCode=%status%)
 echo %0 ERROR: Encountered RC %z_ReturnCode% - exiting
+rem Remove the temporary trees and return to the caller.
+rem Input is z_ReturnCode. Output is none. It removes work and cap and
+rem restores the caller directory. It has no other side effects.
+rem It deletes the temporary directories, pops the directory, and returns.
 :return
 if defined work if exist "%work%" rd /s /q "%work%"
 if defined cap if exist "%cap%" rd /s /q "%cap%"

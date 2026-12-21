@@ -41,9 +41,11 @@ class RunCheckTextFiles extends z390Test {
     // It creates and removes a temporary checkout.
     @Test
     void test_oneChangedGood() {
+        // work is the temporary checkout for this case.
         Path work = newCheckout(['keep.txt': 'keep\n'])
         try {
             writeText(work.resolve('keep.txt'), 'changed\n')
+            // result is the checker exit and streams.
             def result = runChecker(work, '*Changed')
             assert result.code == 0, reportOf(result)
             assert result.out.contains('Checked 1'), reportOf(result)
@@ -58,10 +60,12 @@ class RunCheckTextFiles extends z390Test {
     // It creates and removes a temporary checkout.
     @Test
     void test_moreThanOneChangedGood() {
+        // work is the temporary checkout for this case.
         Path work = newCheckout(['one.txt': 'one\n', 'two.txt': 'two\n'])
         try {
             writeText(work.resolve('one.txt'), 'one-changed\n')
             writeText(work.resolve('two.txt'), 'two-changed\n')
+            // result is the checker exit and streams.
             def result = runChecker(work, '*Changed')
             assert result.code == 0, reportOf(result)
             assert result.out.contains('Checked 2'), reportOf(result)
@@ -76,11 +80,14 @@ class RunCheckTextFiles extends z390Test {
     // temporary checkout.
     @Test
     void test_unchangedMissingEol() {
+        // work is the temporary checkout for this case.
         Path work = newCheckout(['keep.txt': 'keep\n', 'noeol.txt': 'noeol'])
         try {
+            // changed is the *Changed checker exit and streams.
             def changed = runChecker(work, '*Changed')
             assert changed.code == 0, reportOf(changed)
             assert !combined(changed).contains('noeol.txt'), reportOf(changed)
+            // all is the *All checker exit and streams.
             def all = runChecker(work, '*All')
             assert all.code == 1, reportOf(all)
             assert combined(all).contains('noeol.txt'), reportOf(all)
@@ -94,9 +101,11 @@ class RunCheckTextFiles extends z390Test {
     // path. It creates and removes a temporary checkout.
     @Test
     void test_changedMissingEol() {
+        // work is the temporary checkout for this case.
         Path work = newCheckout(['keep.txt': 'keep\n'])
         try {
             writeText(work.resolve('keep.txt'), 'keep')
+            // result is the checker exit and streams.
             def result = runChecker(work, '*Changed')
             assert result.code == 1, reportOf(result)
             assert combined(result).contains('keep.txt'), reportOf(result)
@@ -110,9 +119,11 @@ class RunCheckTextFiles extends z390Test {
     // path. It creates and removes a temporary checkout.
     @Test
     void test_untrackedMissingEol() {
+        // work is the temporary checkout for this case.
         Path work = newCheckout(['keep.txt': 'keep\n'])
         try {
             writeText(work.resolve('fresh.txt'), 'fresh')
+            // result is the checker exit and streams.
             def result = runChecker(work, '*Changed')
             assert result.code == 1, reportOf(result)
             assert combined(result).contains('fresh.txt'), reportOf(result)
@@ -126,9 +137,11 @@ class RunCheckTextFiles extends z390Test {
     // unreadable. It creates and removes a temporary checkout.
     @Test
     void test_deletedPath() {
+        // work is the temporary checkout for this case.
         Path work = newCheckout(['keep.txt': 'keep\n', 'gone.txt': 'gone\n'])
         try {
             Files.delete(work.resolve('gone.txt'))
+            // result is the checker exit and streams.
             def result = runChecker(work, '*Changed')
             assert result.code == 0, reportOf(result)
             assert !combined(result).contains('Unreadable'), reportOf(result)
@@ -143,11 +156,64 @@ class RunCheckTextFiles extends z390Test {
     // usage line. It creates and removes a temporary checkout.
     @Test
     void test_badArgument() {
+        // work is the temporary checkout for this case.
         Path work = newCheckout(['keep.txt': 'keep\n'])
         try {
+            // result is the checker exit and streams.
             def result = runChecker(work, 'NOPE')
             assert result.code == 8, reportOf(result)
             assert combined(result).contains('usage:'), reportOf(result)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Rename a committed file that has no final line ending.
+    // Input is none. Output is none. *Changed must exit 1 and name the new
+    // path. The old path must not be reported as unreadable. It creates and
+    // removes a temporary checkout.
+    @Test
+    void test_renamedMissingEol() {
+        // work is the temporary checkout for this case.
+        Path work = newCheckout(['keep.txt': 'keep\n'])
+        try {
+            writeText(work.resolve('old.txt'), 'old')
+            runGit(work, ['add', 'old.txt'])
+            runGit(work, ['commit', '-m', 'old'])
+            runGit(work, ['mv', 'old.txt', 'new.txt'])
+            // result is the checker exit and streams.
+            def result = runChecker(work, '*Changed')
+            assert result.code == 1, reportOf(result)
+            assert combined(result).contains('new.txt'), reportOf(result)
+            assert !combined(result).contains('Unreadable'), reportOf(result)
+        } finally {
+            deleteTree(work)
+        }
+    }
+
+    // Copy a committed file to a new path that has no final line ending.
+    // Input is none. Output is none. Git status must report a copy.
+    // *Changed must exit 1 and name the new path. It creates and removes a
+    // temporary checkout.
+    @Test
+    void test_copiedMissingEol() {
+        // work is the temporary checkout for this case.
+        Path work = newCheckout(['keep.txt': 'keep\n'])
+        try {
+            runGit(work, ['config', 'status.renames', 'copies'])
+            writeText(work.resolve('source.txt'), 'source-copy-text\n')
+            runGit(work, ['add', 'source.txt'])
+            runGit(work, ['commit', '-m', 'source'])
+            writeText(work.resolve('copied.txt'), 'source-copy-text')
+            runGit(work, ['add', 'copied.txt'])
+            // status is the porcelain status of the temporary checkout.
+            def status = runCommand(work, ['git', 'status', '--porcelain'])
+            assert status.code == 0, reportOf(status)
+            assert status.out.readLines().any { it.startsWith('C') }, reportOf(status)
+            // result is the checker exit and streams.
+            def result = runChecker(work, '*Changed')
+            assert result.code == 1, reportOf(result)
+            assert combined(result).contains('copied.txt'), reportOf(result)
         } finally {
             deleteTree(work)
         }
@@ -218,12 +284,14 @@ class RunCheckTextFiles extends z390Test {
             return null
         }
         for (String part : path.split(File.pathSeparator)) {
+            // candidate is the executable path in this PATH directory.
             File candidate = new File(part, name)
             if (candidate.isFile()) {
                 return candidate.getAbsolutePath()
             }
         }
         if (name == 'powershell.exe') {
+            // system is the Windows PowerShell path used when PATH has none.
             File system = new File('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')
             if (system.isFile()) {
                 return system.getAbsolutePath()
