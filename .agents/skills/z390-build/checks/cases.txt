@@ -1,0 +1,24 @@
+name: bad-arg
+args: --nope
+exit: 8
+stderr-contains: z390-change-list: bad argument: --nope
+
+name: failed-status
+args: --body-file .agents/skills/z390-build/checks/files/missing.binary.status
+exit: 8
+stderr-contains: z390-change-list: .agents/skills/z390-build/checks/files/missing.binary.status: cannot be read
+
+name: empty-change
+args: --body-file .agents/skills/z390-build/checks/files/empty.binary.status
+exit: 0
+stdout:
+
+name: untracked-created
+args: --body-file .agents/skills/z390-build/checks/files/untracked.binary.status
+exit: 0
+stdout: fresh.txt
+
+name: edited-path
+args: --body-file .agents/skills/z390-build/checks/files/edited.binary.status
+exit: 0
+stdout: keep.txt
