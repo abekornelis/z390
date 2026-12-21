@@ -34,9 +34,9 @@ function Test-Switch {
 }
 
 # Write a trace line when tracing is on.
-# Input is Message. Output is z390-findings-manager: trace and that text
-# on stderr when $script:Trace is true, and nothing when it is false. It
-# has no side effects.
+# Input is Message, the trace text. Output is z390-findings-manager: trace
+# and that text on stderr when $script:Trace is true, and nothing when it
+# is false. It reads $script:Trace. It has no other side effects.
 # It tests the flag and writes the line.
 function Trace-Run {
     param([string]$Message)
@@ -85,6 +85,8 @@ function ConvertTo-WindowsArg {
 # Input is GhArgs, the gh command words. Output is gh's stdout with a
 # trailing line ending removed. A missing gh, a start failure, or a
 # nonzero exit writes z390-findings-manager: on stderr and exits 8.
+# It reads the gh command and its streams. A gh command that writes a
+# pull-request comment or updates a comment changes that pull request.
 # It does not change the caller's directory.
 # Locals are gh, the gh.exe command; psi, the process start info; parts,
 # the quoted argument list; proc, the started process; outTask, the stdout

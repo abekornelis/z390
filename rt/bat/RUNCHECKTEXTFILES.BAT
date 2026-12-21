@@ -8,12 +8,14 @@ rem and .gitattributes into that checkout, and runs git there. It does
 rem not change the real clone.
 rem It builds a baseline checkout, then runs each *Changed case.
 setlocal
+rem z_TraceMode is tron, troff, or empty when tracing stays off.
 if /I "%1" == "tron" (set z_TraceMode=tron
                       shift /1
               ) else (if /I "%1" == "troff" (set z_TraceMode=troff
                                              shift /1
                                      ) else (set z_TraceMode=)
                       )
+rem z_NestLevel is the .BAT call nesting level, incremented on entry.
 set /A z_NestLevel=%z_NestLevel%+1
 rem ----- Lvl(%z_NestLevel%) Start %0 %1 %2 %3 %4 %5 %6 %7 %8 %9
 
@@ -129,13 +131,14 @@ call :gitcmd commit -m source || goto error
 > "%work%\source.txt" echo %copy_text%changed
 <nul set /p "=%copy_text%changed"> "%work%\copied.txt"
 call :gitcmd add source.txt copied.txt || goto error
+rem GIT_DIR and GIT_WORK_TREE are cleared so git uses the temporary checkout.
 set GIT_DIR=
 set GIT_WORK_TREE=
 git -C "%work%" status --porcelain > "%cap%\copy.status" || goto error
 findstr /b /c:"C" "%cap%\copy.status" >nul
 if errorlevel 1 (
     echo RUNCHECKTEXTFILES ERROR: copy git status did not report a copy
-    set status=1
+    set status=8
     goto error
 )
 call :checker "*Changed" || goto error
@@ -153,12 +156,13 @@ goto return
 
 rem Report a failed case and set the return code.
 rem Input is status, or ERRORLEVEL when status is unset. Output is the
-rem error line. z_ReturnCode is the status, or 1 when status is 0. It
-rem removes no files.
+rem error line. z_ReturnCode is the status, or 8 when status is 0. It
+rem sets status when status is unset, and it sets z_ReturnCode. It has
+rem no other side effects.
 rem It sets status when needed, chooses z_ReturnCode, and writes the line.
 :error
 if not defined status set status=%ERRORLEVEL%
-if "%status%"=="0" (set z_ReturnCode=1
+if "%status%"=="0" (set z_ReturnCode=8
             ) else (set z_ReturnCode=%status%)
 echo %0 ERROR: Encountered RC %z_ReturnCode% - exiting
 rem Remove the temporary trees and return to the caller.
@@ -173,9 +177,12 @@ rem ----- Lvl(%z_NestLevel%)  End %0 %1 %2 %3 %4 %5 %6 %7 %8 %9
 exit /b %z_ReturnCode%
 
 rem Run git in the temporary checkout.
-rem Input is the git arguments. Output is git's streams. A nonzero git
-rem exit returns that status. GIT_DIR and GIT_WORK_TREE are cleared for
-rem that command. It runs git -C work.
+rem Input is the git arguments. Output is git's streams. status is the
+rem git exit, and a nonzero exit returns that status. It sets status,
+rem GIT_DIR, and GIT_WORK_TREE. GIT_DIR and GIT_WORK_TREE are cleared so
+rem git uses the temporary checkout. It has no other side effects.
+rem It clears those two variables, runs git -C work, stores the exit in
+rem status, and returns that status.
 :gitcmd
 set GIT_DIR=
 set GIT_WORK_TREE=
@@ -184,34 +191,42 @@ set status=%ERRORLEVEL%
 exit /b %status%
 
 rem Run the copied checker.
-rem Input is the checker argument. Output is the checker streams in
+rem Input is the checker argument in %1. Output is the checker streams in
 rem checker.out and checker.err under cap. status is the checker exit.
-rem It starts CheckTextFiles.PS1 with powershell or pwsh.
+rem It writes those two capture files and sets status. It starts
+rem CheckTextFiles.PS1 with powershell or pwsh named by host. It returns 0.
+rem It starts the checker, stores the exit in status, and returns 0.
 :checker
 %host% -NoProfile -File "%work%\bat\CheckTextFiles.PS1" %~1 > "%cap%\checker.out" 2> "%cap%\checker.err"
 set status=%ERRORLEVEL%
 exit /b 0
 
 rem Require text in the combined checker report.
-rem Input is the case name and the text. Output is none. Missing text
-rem writes RUNCHECKTEXTFILES and returns 1.
+rem Input is the case name in %1 and the text in %2. Output is none.
+rem Missing text writes RUNCHECKTEXTFILES, sets status to 8, and returns 8.
+rem It reads checker.out and checker.err under cap. It has no other side
+rem effects.
+rem It searches those captures and returns 0 when the text is present.
 :needtext
 findstr /c:"%~2" "%cap%\checker.out" "%cap%\checker.err" >nul
 if errorlevel 1 (
     echo RUNCHECKTEXTFILES ERROR: %~1 missing %~2
-    set status=1
-    exit /b 1
+    set status=8
+    exit /b 8
 )
 exit /b 0
 
 rem Require that text is absent from the combined checker report.
-rem Input is the case name and the text. Output is none. Present text
-rem writes RUNCHECKTEXTFILES and returns 1.
+rem Input is the case name in %1 and the text in %2. Output is none.
+rem Present text writes RUNCHECKTEXTFILES, sets status to 8, and returns 8.
+rem It reads checker.out and checker.err under cap. It has no other side
+rem effects.
+rem It searches those captures and returns 0 when the text is absent.
 :needabsent
 findstr /c:"%~2" "%cap%\checker.out" "%cap%\checker.err" >nul
 if not errorlevel 1 (
     echo RUNCHECKTEXTFILES ERROR: %~1 unexpected %~2
-    set status=1
-    exit /b 1
+    set status=8
+    exit /b 8
 )
 exit /b 0

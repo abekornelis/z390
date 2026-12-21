@@ -237,8 +237,8 @@ peek_ch() {
 
 # Report whether one character is JSON whitespace.
 # Input is the character in $1. Output is status 0 for space, tab, LF, or
-# CR, using ws_tab, ws_lf, and ws_cr, and status 1 otherwise. It has no
-# side effects.
+# CR, and status 1 otherwise. It reads ws_tab, ws_lf, and ws_cr. It has
+# no other side effects.
 # It compares the character with those four.
 # Vetted as a separate routine.
 is_ws() {
@@ -552,9 +552,9 @@ parse_root() {
 
 # Load the store file into the item arrays.
 # Input is none. It reads file_path. Output is none. It replaces
-# item_names, item_values, and item_defaults. A path that is not a file,
-# a disallowed byte, or invalid JSON calls fail, which exits 8. It reads
-# the file and has no other side effects.
+# item_names, item_values, and item_defaults. When the file is present it
+# sets json, json_n, and json_i. A path that is not a file, a disallowed
+# byte, or invalid JSON calls fail, which exits 8. It reads the file.
 # An absent file is an empty store. Otherwise the file is checked and parsed.
 load_store() {
   item_names=()

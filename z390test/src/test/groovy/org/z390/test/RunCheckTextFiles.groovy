@@ -245,15 +245,20 @@ class RunCheckTextFiles extends z390Test {
     }
 
     // Write text as UTF-8 bytes.
-    // Input is path and text. Output is none. It replaces the file.
+    // Input is path, the file to write, and text, the characters to store.
+    // Output is none. It replaces that file. It has no other side effects.
+    // It writes the UTF-8 bytes of text to path.
     void writeText(Path path, String text) {
         Files.write(path, text.getBytes(StandardCharsets.UTF_8))
     }
 
     // Run one git command in the temporary checkout.
-    // Input is work and args. Output is none. A nonzero git exit fails the
-    // test. GIT_DIR and GIT_WORK_TREE are removed from the child so git
-    // uses that checkout.
+    // Input is work, the temporary checkout, and args, the git arguments.
+    // Output is none. A nonzero git exit fails the test. It starts git in
+    // work and reads that result. GIT_DIR and GIT_WORK_TREE are removed
+    // from the child so git uses that checkout. It has no other side
+    // effects.
+    // It builds the git command, runs it, and asserts exit 0.
     void runGit(Path work, List args) {
         // cmd is git followed by the arguments.
         List cmd = ['git'] + args
@@ -280,7 +285,11 @@ class RunCheckTextFiles extends z390Test {
     }
 
     // Find an executable on PATH.
-    // Input is name. Output is the absolute path, or null when it is absent.
+    // Input is name, the executable file name. Output is the absolute path,
+    // or null when it is absent. It reads PATH, and for powershell.exe it
+    // may read the Windows PowerShell path. It has no other side effects.
+    // It tests each PATH directory, then that system path, and returns the
+    // first existing file.
     String commandPath(String name) {
         // path is the PATH value. part is one PATH directory.
         String path = System.getenv('PATH')
@@ -305,7 +314,12 @@ class RunCheckTextFiles extends z390Test {
     }
 
     // Start one command and capture its streams.
-    // Input is work and cmd. Output is a map with code, out, and err.
+    // Input is work, the temporary checkout, and cmd, the command words.
+    // Output is a map with code, out, and err. It starts the command in
+    // work, removes GIT_DIR and GIT_WORK_TREE from the child, and reads
+    // the child's streams and exit. It has no other side effects.
+    // It starts the process, captures both streams, waits, and returns the
+    // map.
     def runCommand(Path work, List cmd) {
         // builder starts the command in the temporary checkout.
         ProcessBuilder builder = new ProcessBuilder(cmd.collect { it.toString() })
@@ -323,19 +337,26 @@ class RunCheckTextFiles extends z390Test {
     }
 
     // Join stdout and stderr for a report assertion.
-    // Input is result. Output is the combined text.
+    // Input is result, the map with out and err. Output is the combined
+    // text. It has no side effects.
+    // It concatenates result.out and result.err.
     String combined(def result) {
         return "${result.out}${result.err}"
     }
 
     // Format a checker or git result for an assertion message.
-    // Input is result. Output is the exit and both streams.
+    // Input is result, the map with code, out, and err. Output is the exit
+    // and both streams. It has no side effects.
+    // It writes the exit, stdout, and stderr into one string.
     String reportOf(def result) {
         return "exit ${result.code}\nstdout:\n${result.out}\nstderr:\n${result.err}"
     }
 
     // Remove a temporary checkout.
-    // Input is work. Output is none. A missing path is ignored.
+    // Input is work, the temporary checkout path. Output is none. A missing
+    // path is ignored. It reads whether work exists and removes that tree.
+    // It has no other side effects.
+    // It returns when work is absent, otherwise it deletes the directory.
     void deleteTree(Path work) {
         if (work == null || !Files.exists(work)) {
             return

@@ -28,9 +28,9 @@ function Fail-Run {
 }
 
 # Write a trace line when tracing is on.
-# Input is Message. Output is z390-change-list: trace and that text on
-# stderr when $script:Trace is true, and nothing when it is false. It has
-# no side effects.
+# Input is Message, the trace text. Output is z390-change-list: trace and
+# that text on stderr when $script:Trace is true, and nothing when it is
+# false. It reads $script:Trace. It has no other side effects.
 # It tests the flag and writes the line.
 function Trace-Run {
     param([string]$Message)

@@ -3,7 +3,7 @@
 # Input is none. Output is the checker report of each case, and a case
 # name on failure. Exit 0 when every case matches. A wrong exit or a
 # missing report line writes runchecktextfiles: and exits with that
-# checker status, or with 1 when the report text is wrong.
+# checker status, or with 8 when the report text is wrong.
 # It creates and removes a temporary git checkout and a capture directory
 # outside that checkout, copies the checker and .gitattributes into the
 # checkout, and runs git there. It does not change the real clone.
@@ -26,14 +26,14 @@ cleanup() {
 }
 
 # Report a case failure and stop.
-# Input is the case name and the detail. Output is runchecktextfiles: and
-# that text on stderr. It exits with status, or with 1 when status is 0.
-# It has no other side effects.
+# Input is the case name in $1 and the detail in $2. Output is
+# runchecktextfiles: and that text on stderr. It reads status. It exits
+# with status, or with 8 when status is 0. It has no other side effects.
 # It writes the line and exits.
 fail_case() {
     printf '%s\n' "runchecktextfiles: $1: $2" >&2
     if [ "$status" -eq 0 ]; then
-        exit 1
+        exit 8
     fi
     exit "$status"
 }
@@ -104,6 +104,10 @@ caller_pwd=$(pwd)
 work=
 # cap is the capture directory outside the checkout. Empty until created.
 cap=
+# Run cleanup when this script exits.
+# Input is none. Output is none. cleanup restores caller_pwd and removes
+# work and cap when those paths are set. It has no other side effects.
+# It registers cleanup for the EXIT signal.
 trap cleanup EXIT
 
 # repo is the z390 checkout that holds this runner.
@@ -113,17 +117,17 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 for need in git bash; do
     if ! command -v "$need" >/dev/null 2>&1; then
         printf '%s\n' "runchecktextfiles: $need is required" >&2
-        exit 1
+        exit 8
     fi
 done
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/z390-checktext.XXXXXX") || {
     printf '%s\n' 'runchecktextfiles: cannot create a temporary directory' >&2
-    exit 1
+    exit 8
 }
 cap=$(mktemp -d "${TMPDIR:-/tmp}/z390-checktext-cap.XXXXXX") || {
     printf '%s\n' 'runchecktextfiles: cannot create a temporary directory' >&2
-    exit 1
+    exit 8
 }
 mkdir -p "$work/bash" "$work/bat"
 cp "$repo/.gitattributes" "$work/.gitattributes"
@@ -232,7 +236,7 @@ case "$copy_status" in
     C*) ;;
     *$'\n'C*) ;;
     *)
-        status=1
+        status=8
         fail_case copy "git status did not report a copy"
         ;;
 esac

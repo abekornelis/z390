@@ -30,6 +30,10 @@ cleanup_crlf() {
     rm -rf "$crlf_tmp"
   fi
 }
+# Run cleanup_crlf when this script exits.
+# Input is none. Output is none. cleanup_crlf removes crlf_tmp when that
+# path is set. It has no other side effects.
+# It registers cleanup_crlf for the EXIT signal.
 trap cleanup_crlf EXIT
 
 # Report an error and stop.

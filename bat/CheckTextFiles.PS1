@@ -25,7 +25,7 @@
 # git check-attr so matching follows Git's .gitattributes rules. System
 # and global attribute files are not consulted.
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File bat\CheckTextFiles.PS1 [*All|*Changed]
+#   powershell -NoProfile -File bat\CheckTextFiles.PS1 [*All|*Changed]
 #
 # Exit 0 when nothing was reported, 1 when a control byte, a missing line
 # ending, an unreadable path, or a git failure was reported, 2 when this
@@ -497,11 +497,11 @@ if ($null -ne $Arg -and $Arg.Count -eq 1) {
     if ($Arg[0] -eq '*All' -or $Arg[0] -eq '*Changed') {
         $scope = $Arg[0]
     } else {
-        Write-Err 'CheckTextFiles.PS1: usage: powershell -NoProfile -ExecutionPolicy Bypass -File bat\CheckTextFiles.PS1 [*All|*Changed]'
+        Write-Err 'CheckTextFiles.PS1: usage: powershell -NoProfile -File bat\CheckTextFiles.PS1 [*All|*Changed]'
         exit 8
     }
 } elseif ($null -ne $Arg -and $Arg.Count -gt 1) {
-    Write-Err 'CheckTextFiles.PS1: usage: powershell -NoProfile -ExecutionPolicy Bypass -File bat\CheckTextFiles.PS1 [*All|*Changed]'
+    Write-Err 'CheckTextFiles.PS1: usage: powershell -NoProfile -File bat\CheckTextFiles.PS1 [*All|*Changed]'
     exit 8
 }
 
