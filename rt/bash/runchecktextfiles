@@ -212,12 +212,17 @@ need_text renamed new.txt
 need_absent renamed Unreadable
 
 # Copied file with no final line ending. Git status must report a copy.
+# The source text is long enough for git copy detection. The source is
+# modified, and that change is staged with the copy.
 run_git config status.renames copies
-write_text source.txt $'source-copy-text\n'
+# copy_text is the source text, long enough for git copy detection.
+copy_text=abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz
+write_text source.txt "$copy_text"$'\n'
 run_git add source.txt
 run_git commit -m source
-write_text copied.txt source-copy-text
-run_git add copied.txt
+write_text source.txt "$copy_text"$'changed\n'
+write_text copied.txt "$copy_text"changed
+run_git add source.txt copied.txt
 # copy_status is the porcelain status of the temporary checkout.
 copy_status=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$work" status --porcelain) || {
     status=$?

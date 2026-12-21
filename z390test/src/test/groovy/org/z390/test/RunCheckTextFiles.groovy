@@ -192,20 +192,24 @@ class RunCheckTextFiles extends z390Test {
     }
 
     // Copy a committed file to a new path that has no final line ending.
-    // Input is none. Output is none. Git status must report a copy.
-    // *Changed must exit 1 and name the new path. It creates and removes a
-    // temporary checkout.
+    // The source text is long enough for git copy detection. The source is
+    // modified, and that change is staged with the copy. Input is none.
+    // Output is none. Git status must report a copy. *Changed must exit 1
+    // and name the new path. It creates and removes a temporary checkout.
     @Test
     void test_copiedMissingEol() {
         // work is the temporary checkout for this case.
         Path work = newCheckout(['keep.txt': 'keep\n'])
         try {
             runGit(work, ['config', 'status.renames', 'copies'])
-            writeText(work.resolve('source.txt'), 'source-copy-text\n')
+            // copyText is the source text, long enough for git copy detection.
+            String copyText = 'abcdefghijklmnopqrstuvwxyz' * 20
+            writeText(work.resolve('source.txt'), copyText + '\n')
             runGit(work, ['add', 'source.txt'])
             runGit(work, ['commit', '-m', 'source'])
-            writeText(work.resolve('copied.txt'), 'source-copy-text')
-            runGit(work, ['add', 'copied.txt'])
+            writeText(work.resolve('source.txt'), copyText + 'changed\n')
+            writeText(work.resolve('copied.txt'), copyText + 'changed')
+            runGit(work, ['add', 'source.txt', 'copied.txt'])
             // status is the porcelain status of the temporary checkout.
             def status = runCommand(work, ['git', 'status', '--porcelain'])
             assert status.code == 0, reportOf(status)

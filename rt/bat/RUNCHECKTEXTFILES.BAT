@@ -118,12 +118,17 @@ call :needtext renamed new.txt || goto error
 call :needabsent renamed Unreadable || goto error
 
 rem Copied file with no final line ending. Git status must report a copy.
+rem The source text is long enough for git copy detection. The source is
+rem modified, and that change is staged with the copy.
 call :gitcmd config status.renames copies || goto error
-> "%work%\source.txt" echo source-copy-text
+rem copy_text is the source text, long enough for git copy detection.
+set copy_text=abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz
+> "%work%\source.txt" echo %copy_text%
 call :gitcmd add source.txt || goto error
 call :gitcmd commit -m source || goto error
-<nul set /p "=source-copy-text"> "%work%\copied.txt"
-call :gitcmd add copied.txt || goto error
+> "%work%\source.txt" echo %copy_text%changed
+<nul set /p "=%copy_text%changed"> "%work%\copied.txt"
+call :gitcmd add source.txt copied.txt || goto error
 set GIT_DIR=
 set GIT_WORK_TREE=
 git -C "%work%" status --porcelain > "%cap%\copy.status" || goto error
