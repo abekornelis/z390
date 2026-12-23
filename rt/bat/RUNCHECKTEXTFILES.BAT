@@ -1,8 +1,12 @@
 @if /I "%1" == "tron" (echo on) else (echo off)
 rem RUNCHECKTEXTFILES: run the *Changed cases of bat\CheckTextFiles.PS1.
 rem Input is optional tron or troff. Output is the checker report of each
-rem case, and a case name on failure. Exit 0 when every case matches. A
-rem wrong exit or a missing report line takes the error path.
+rem case, and a case name on failure. A failed checker case also writes
+rem the saved checker streams on stdout. Exit 0 when every case matches,
+rem including a case whose expected checker exit is 1. An unexpected
+rem checker exit, a failed git command, a missing required command, a
+rem failed temporary directory, or a missing report line takes the error
+rem path and exits 8.
 rem It creates and removes a temporary git checkout, copies the checker
 rem and .gitattributes into that checkout, and runs git there. It does
 rem not change the real clone.
@@ -23,7 +27,8 @@ pushd %~dps0..\..
 
 rem work is the temporary checkout. cap holds the checker captures outside
 rem that checkout. host is powershell.exe, or pwsh when powershell.exe is
-rem absent. status is the last checker or git exit.
+rem absent. status is the last checker or git exit. z_ReturnCode is the
+rem runner's return code.
 set work=%TEMP%\z390-checktext-%RANDOM%%RANDOM%
 set cap=%work%-cap
 set host=
@@ -54,13 +59,21 @@ call :gitcmd commit -m baseline || goto error
 
 rem Clean committed tree. *Changed checks nothing.
 call :checker "*Changed" || goto error
-if not "%status%"=="0" goto error
+if not "%status%"=="0" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needtext clean "Checked 0" || goto error
 
 rem One changed good text file.
 > "%work%\keep.txt" echo changed
 call :checker "*Changed" || goto error
-if not "%status%"=="0" goto error
+if not "%status%"=="0" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needtext one "Checked 1" || goto error
 
 rem More than one changed good text file.
@@ -71,7 +84,11 @@ call :gitcmd commit -m second || goto error
 > "%work%\keep.txt" echo keep-changed
 > "%work%\two.txt" echo two-changed
 call :checker "*Changed" || goto error
-if not "%status%"=="0" goto error
+if not "%status%"=="0" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needtext more "Checked 2" || goto error
 
 rem Unchanged tracked file with no final line ending.
@@ -81,16 +98,28 @@ rem Unchanged tracked file with no final line ending.
 call :gitcmd add -A || goto error
 call :gitcmd commit -m noeol || goto error
 call :checker "*Changed" || goto error
-if not "%status%"=="0" goto error
+if not "%status%"=="0" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needabsent unchanged noeol.txt || goto error
 call :checker "*All" || goto error
-if not "%status%"=="1" goto error
+if not "%status%"=="1" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needtext unchanged-all noeol.txt || goto error
 
 rem Changed file with no final line ending.
 <nul set /p "=keep"> "%work%\keep.txt"
 call :checker "*Changed" || goto error
-if not "%status%"=="1" goto error
+if not "%status%"=="1" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needtext changed keep.txt || goto error
 
 rem Untracked file with no final line ending. Restore keep.txt to the
@@ -98,37 +127,53 @@ rem committed text first so *Changed names only the untracked file.
 > "%work%\keep.txt" echo keep
 <nul set /p "=fresh"> "%work%\fresh.txt"
 call :checker "*Changed" || goto error
-if not "%status%"=="1" goto error
+if not "%status%"=="1" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needtext untracked fresh.txt || goto error
 
 rem Deleted tracked path is not unreadable.
 del /q "%work%\fresh.txt" || goto error
 del /q "%work%\two.txt" || goto error
 call :checker "*Changed" || goto error
-if not "%status%"=="0" goto error
+if not "%status%"=="0" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needabsent deleted Unreadable || goto error
 call :needabsent deleted two.txt || goto error
 
-rem Renamed file with no final line ending. *Changed names the new path.
-<nul set /p "=old"> "%work%\old.txt"
-call :gitcmd add old.txt || goto error
+rem Renamed file with no final line ending. The source name is xxxkeep.txt,
+rem whose unread porcelain slice is keep.txt. *Changed names the new path
+rem and checks one file.
+<nul set /p "=old"> "%work%\xxxkeep.txt"
+call :gitcmd add xxxkeep.txt || goto error
 call :gitcmd commit -m old || goto error
-call :gitcmd mv old.txt new.txt || goto error
+call :gitcmd mv xxxkeep.txt new.txt || goto error
 call :checker "*Changed" || goto error
-if not "%status%"=="1" goto error
+if not "%status%"=="1" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needtext renamed new.txt || goto error
+call :needtext renamed "Checked 1" || goto error
 call :needabsent renamed Unreadable || goto error
 
 rem Copied file with no final line ending. Git status must report a copy.
 rem The source text is long enough for git copy detection. The source is
-rem modified, and that change is staged with the copy.
+rem modified, left without a final line ending, and that change is staged
+rem with the copy. *Changed names both source.txt and copied.txt.
 call :gitcmd config status.renames copies || goto error
 rem copy_text is the source text, long enough for git copy detection.
 set copy_text=abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz
 > "%work%\source.txt" echo %copy_text%
 call :gitcmd add source.txt || goto error
 call :gitcmd commit -m source || goto error
-> "%work%\source.txt" echo %copy_text%changed
+<nul set /p "=%copy_text%changed"> "%work%\source.txt"
 <nul set /p "=%copy_text%changed"> "%work%\copied.txt"
 call :gitcmd add source.txt copied.txt || goto error
 rem GIT_DIR and GIT_WORK_TREE are cleared so git uses the temporary checkout.
@@ -142,12 +187,21 @@ if errorlevel 1 (
     goto error
 )
 call :checker "*Changed" || goto error
-if not "%status%"=="1" goto error
+if not "%status%"=="1" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needtext copied copied.txt || goto error
+call :needtext copied source.txt || goto error
 
 rem Argument other than *All or *Changed.
 call :checker NOPE || goto error
-if not "%status%"=="8" goto error
+if not "%status%"=="8" (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
+    goto error
+)
 call :needtext bad "usage:" || goto error
 
 rem -- all checks passed without issue
@@ -155,15 +209,16 @@ set z_ReturnCode=0
 goto return
 
 rem Report a failed case and set the return code.
-rem Input is status, or ERRORLEVEL when status is unset. Output is the
-rem error line. z_ReturnCode is the status, or 8 when status is 0. It
-rem sets status when status is unset, and it sets z_ReturnCode. It has
-rem no other side effects.
-rem It sets status when needed, chooses z_ReturnCode, and writes the line.
+rem Input is status, the last checker or git exit, or ERRORLEVEL when
+rem status is unset. Output is the error line. z_ReturnCode is 8. It sets
+rem status when status is unset, and it sets z_ReturnCode. After the error
+rem line, control continues into :return, which removes work and cap and
+rem restores the caller directory. It has no other side effects.
+rem It sets status when needed, sets z_ReturnCode to 8, writes the line,
+rem and falls through to :return.
 :error
 if not defined status set status=%ERRORLEVEL%
-if "%status%"=="0" (set z_ReturnCode=8
-            ) else (set z_ReturnCode=%status%)
+set z_ReturnCode=8
 echo %0 ERROR: Encountered RC %z_ReturnCode% - exiting
 rem Remove the temporary trees and return to the caller.
 rem Input is z_ReturnCode. Output is none. It removes work and cap and
@@ -173,14 +228,16 @@ rem It deletes the temporary directories, pops the directory, and returns.
 if defined work if exist "%work%" rd /s /q "%work%"
 if defined cap if exist "%cap%" rd /s /q "%cap%"
 popd
-rem ----- Lvl(%z_NestLevel%)  End %0 %1 %2 %3 %4 %5 %6 %7 %8 %9
+rem ----- Lvl(%z_NestLevel%) End %0 %1 %2 %3 %4 %5 %6 %7 %8 %9
 exit /b %z_ReturnCode%
 
 rem Run git in the temporary checkout.
-rem Input is the git arguments. Output is git's streams. status is the
-rem git exit, and a nonzero exit returns that status. It sets status,
-rem GIT_DIR, and GIT_WORK_TREE. GIT_DIR and GIT_WORK_TREE are cleared so
-rem git uses the temporary checkout. It has no other side effects.
+rem Input is the git arguments, the git command words. Output is git's
+rem streams. status is the git exit, and a nonzero exit returns that
+rem status. It sets status, GIT_DIR, and GIT_WORK_TREE. GIT_DIR and
+rem GIT_WORK_TREE are cleared so git uses the temporary checkout.
+rem Commands such as init, add, commit, and mv write that checkout.
+rem It has no other side effects.
 rem It clears those two variables, runs git -C work, stores the exit in
 rem status, and returns that status.
 :gitcmd
@@ -202,14 +259,17 @@ set status=%ERRORLEVEL%
 exit /b 0
 
 rem Require text in the combined checker report.
-rem Input is the case name in %1 and the text in %2. Output is none.
-rem Missing text writes RUNCHECKTEXTFILES, sets status to 8, and returns 8.
+rem Input is the case name in %1 and the text in %2. Output is none on a
+rem match. Missing text writes the saved checker streams on stdout, then
+rem writes RUNCHECKTEXTFILES, sets status to 8, and returns 8.
 rem It reads checker.out and checker.err under cap. It has no other side
 rem effects.
 rem It searches those captures and returns 0 when the text is present.
 :needtext
 findstr /c:"%~2" "%cap%\checker.out" "%cap%\checker.err" >nul
 if errorlevel 1 (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
     echo RUNCHECKTEXTFILES ERROR: %~1 missing %~2
     set status=8
     exit /b 8
@@ -217,14 +277,17 @@ if errorlevel 1 (
 exit /b 0
 
 rem Require that text is absent from the combined checker report.
-rem Input is the case name in %1 and the text in %2. Output is none.
-rem Present text writes RUNCHECKTEXTFILES, sets status to 8, and returns 8.
+rem Input is the case name in %1 and the text in %2. Output is none on a
+rem match. Present text writes the saved checker streams on stdout, then
+rem writes RUNCHECKTEXTFILES, sets status to 8, and returns 8.
 rem It reads checker.out and checker.err under cap. It has no other side
 rem effects.
 rem It searches those captures and returns 0 when the text is absent.
 :needabsent
 findstr /c:"%~2" "%cap%\checker.out" "%cap%\checker.err" >nul
 if not errorlevel 1 (
+    type "%cap%\checker.out"
+    type "%cap%\checker.err"
     echo RUNCHECKTEXTFILES ERROR: %~1 unexpected %~2
     set status=8
     exit /b 8

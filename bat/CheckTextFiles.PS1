@@ -27,10 +27,7 @@
 #
 #   powershell -NoProfile -File bat\CheckTextFiles.PS1 [*All|*Changed]
 #
-# Exit 0 when nothing was reported, 1 when a control byte, a missing line
-# ending, an unreadable path, or a git failure was reported, 2 when this
-# directory is not a checkout with .gitattributes, 8 when an argument is
-# not *All or *Changed.
+# Exit 0 when nothing was reported, 1 when a control byte, a missing line ending, or an unreadable path was reported, 2 when this directory is not a checkout with .gitattributes, 8 when an argument is not *All or *Changed or when a git failure was reported.
 
 [CmdletBinding()]
 param(
@@ -198,12 +195,16 @@ function Convert-GitText([byte[]]$Data) {
 }
 
 # Invoke-GitRaw
-#   in:      repo path, git arguments, optional stdin bytes.
-#   out:     stdout as one byte[]. Exit 1 if git cannot start or returns nonzero.
-#   purpose: binary pipes. PowerShell's git wrapper would re-encode -z output.
-#   flow:    drop GIT_DIR and GIT_WORK_TREE, ignore system attributes, disable
-#            the credential prompt, blank core.attributesFile. Copy both streams
-#            before writing stdin so a large path list cannot deadlock the child.
+# Run git with binary pipes and return its stdout bytes.
+# Input is Repo, the checkout path; GitArgs, the git arguments; and Stdin,
+# the optional stdin bytes. Output is stdout as one byte[]. A git start
+# failure or a nonzero git exit writes CheckTextFiles.PS1: and exits 8.
+# It starts git in Repo and reads that process. It has no other side effects.
+# psi is the process start info. proc is the git process. errText is git's
+# stderr text used in a failure message. It drops GIT_DIR and GIT_WORK_TREE
+# from the child, ignores system attributes, disables the credential prompt,
+# and blanks core.attributesFile. It copies both streams before writing stdin
+# so a large path list cannot deadlock the child.
 function Invoke-GitRaw {
     param(
         [Parameter(Mandatory)][string]$Repo,
@@ -230,6 +231,7 @@ function Invoke-GitRaw {
     $psi.EnvironmentVariables['GIT_ATTR_NOSYSTEM'] = '1'
     $psi.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
 
+    # proc is the git process started for this call.
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo = $psi
     try {
@@ -237,8 +239,8 @@ function Invoke-GitRaw {
             [void]$proc.Start()
         }
         catch {
-            Write-Err "git $($GitArgs -join ' ') failed: $($_.Exception.Message)"
-            exit 1
+            Write-Err "CheckTextFiles.PS1: git $($GitArgs -join ' ') failed: $($_.Exception.Message)"
+            exit 8
         }
 
         $stdout = New-Object System.IO.MemoryStream
@@ -262,10 +264,11 @@ function Invoke-GitRaw {
             $stderr.Dispose()
         }
 
+        # errText is git's stderr text, used when git returns nonzero.
         $errText = [System.Text.Encoding]::UTF8.GetString($errBytes).Trim()
         if ($proc.ExitCode -ne 0) {
-            Write-Err "git $($GitArgs -join ' ') failed ($($proc.ExitCode)): $errText"
-            exit 1
+            Write-Err "CheckTextFiles.PS1: git $($GitArgs -join ' ') failed ($($proc.ExitCode)): $errText"
+            exit 8
         }
         return ,$outBytes
     }
@@ -278,7 +281,7 @@ function Invoke-GitRaw {
 #   in:      Repo, the checkout path. Scope, *All or *Changed.
 #   out:     list of { Mode, Path, PathBytes }, as one pipeline object.
 #            A ls-files record with no tab writes
-#            git ls-files returned a record without a path and exits 1.
+#            git ls-files returned a record without a path and exits 8.
 #   purpose: *All returns tracked index entries. *Changed returns files
 #            changed since HEAD, plus untracked files that are not gitignored.
 #   flow:    *All reads git ls-files -s -z. *Changed reads
@@ -340,8 +343,8 @@ function Get-FileEntries([string]$Repo, [string]$Scope) {
                     }
                 }
                 if ($tab -lt 0) {
-                    Write-Err 'git ls-files returned a record without a path'
-                    exit 1
+                    Write-Err 'CheckTextFiles.PS1: git ls-files returned a record without a path'
+                    exit 8
                 }
                 # metaLen is the metadata length. metaBytes is that metadata.
                 $metaLen = $tab
@@ -385,8 +388,8 @@ function Get-FileEntries([string]$Repo, [string]$Scope) {
                 }
             }
             if ($tab -lt 0) {
-                Write-Err 'git ls-files returned a record without a path'
-                exit 1
+                Write-Err 'CheckTextFiles.PS1: git ls-files returned a record without a path'
+                exit 8
             }
             # metaLen is the metadata length. metaBytes is that metadata.
             $metaLen = $tab
@@ -413,12 +416,16 @@ function Get-FileEntries([string]$Repo, [string]$Scope) {
 }
 
 # Get-AttributeMap
-#   in:      repo path, tracked entries.
-#   out:     ordinal hashtable path -> @{ attr = value }.
-#   purpose: text and eol from this repo's .gitattributes only.
-#   flow:    NUL-terminate each raw path and pass it to check-attr --stdin -z.
-#            Records are path, attr, value. A trailing empty field is dropped.
-#            A count not divisible by 3 is fatal.
+# Collect text and eol attributes from this repository's .gitattributes.
+# Input is Repo, the checkout path, and Entries, the Get-FileEntries list.
+# That list holds tracked files, and under *Changed it also holds untracked files.
+# Output is an ordinal hashtable from path to a map of attribute name to
+# value. An unexpected check-attr record layout writes
+# CheckTextFiles.PS1: git check-attr returned an unexpected record layout
+# and exits 8. It starts git check-attr and reads that output. It has no
+# other side effects.
+# It NUL-terminates each raw path, passes the list to check-attr --stdin -z,
+# drops a trailing empty field, and stores each path, attr, and value triple.
 function Get-AttributeMap([string]$Repo, $Entries) {
     $info = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
     if ($Entries.Count -eq 0) {
@@ -441,8 +448,8 @@ function Get-AttributeMap([string]$Repo, $Entries) {
         $parts.RemoveAt($parts.Count - 1)
     }
     if (($parts.Count % 3) -ne 0) {
-        Write-Err 'git check-attr returned an unexpected record layout'
-        exit 1
+        Write-Err 'CheckTextFiles.PS1: git check-attr returned an unexpected record layout'
+        exit 8
     }
     for ($index = 0; $index -lt $parts.Count; $index += 3) {
         $path = Convert-GitText $parts[$index]

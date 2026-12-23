@@ -1,9 +1,9 @@
 # Run the PowerShell flavour of one skill's regression cases.
 # Input is the checks directory, and optional tron and troff switches.
-# Switches are case-insensitive. Output is PASS, FAIL, and SKIP lines, and
-# exit 0 when every PowerShell case passes. A bad argument, a missing
-# script or cases file, or a failed case writes z390-checks: or FAIL on
-# stderr and exits 8.
+# Switches are case-insensitive. Output is PASS, SKIP, and
+# z390-checks: FAIL lines, and exit 0 when every PowerShell case passes.
+# A bad argument, a missing script or cases file, or a failed case writes
+# z390-checks: on stderr and exits 8.
 # It reads cases.txt and fixtures.txt, writes a temporary work directory,
 # and removes that directory on exit. It does not change the caller's
 # directory.
@@ -57,8 +57,10 @@ function Trace-Run {
 }
 
 # Choose powershell.exe, or pwsh when powershell.exe is absent.
-# Input is none. Output is the executable path. It has no side effects.
-# It stops with z390-checks: when neither command exists.
+# Input is none. Output is the executable path. It reads the command
+# lookup for powershell.exe and pwsh. It has no other side effects.
+# It stops with z390-checks: powershell.exe and pwsh were not found when
+# neither command exists.
 # It looks up powershell.exe, then pwsh.
 function Get-HostExe {
     # ps is powershell.exe, when it is on the path.
@@ -67,7 +69,7 @@ function Get-HostExe {
     # pwsh is the PowerShell command, when powershell.exe is absent.
     $pwsh = Get-Command -Name pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $pwsh) { return $pwsh.Source }
-    Fail-Run 'powershell.exe not found'
+    Fail-Run 'powershell.exe and pwsh were not found'
 }
 
 # The PowerShell host used to start a case script.
@@ -117,8 +119,8 @@ exit /b %Z390CODE%
 
 # Compile the gh.exe stand-in once and return its path.
 # Input is none. Output is the path of gh-standin.exe under work. It writes
-# that executable and sets $script:GhStandin. A later call returns the same
-# path. It has no other side effects.
+# that executable and sets $script:GhStandin, the path of that compiled
+# stand-in. A later call returns the same path. It has no other side effects.
 # Local dest is the executable path. Local src is the C# program. The
 # program records its arguments, writes the prepared out and err text,
 # and returns the prepared exit code.
@@ -150,6 +152,7 @@ public class Z390GhStandin {
 }
 '@
     Add-Type -TypeDefinition $src -OutputAssembly $dest -OutputType ConsoleApplication
+    # $script:GhStandin is the path of the compiled gh stand-in.
     $script:GhStandin = $dest
     return $dest
 }
@@ -191,7 +194,7 @@ function ConvertTo-WindowsArg {
 }
 
 # Report whether a relative path leaves a root directory.
-# Input is Root and Relative. Output is true when Relative is empty, rooted,
+# Input is Root, the directory, and Relative, the path to test. Output is true when Relative is empty, rooted,
 # contains .., or resolves outside Root, and false when it stays inside. It
 # has no side effects.
 # Locals are seg, one path segment; rootFull, the full root path; full, the
@@ -213,8 +216,12 @@ function Test-PathLeaves {
 }
 
 # Start one case script and capture its streams.
-# Input is ScriptPath, ArgList, OutFile, ErrFile, Feed, WorkDir, and
-# ChildPath. It starts $script:HostExe. Output is the process exit code.
+# Input is ScriptPath, the script to start; ArgList, the script arguments;
+# OutFile, the stdout capture; ErrFile, the stderr capture; Feed, the
+# stdin file, empty when the process gets no stdin; WorkDir, the working
+# directory, empty when the process keeps the caller directory; and
+# ChildPath, the child Path, empty when the process keeps the caller Path.
+# It starts $script:HostExe. Output is the process exit code.
 # It writes OutFile and ErrFile.
 # When Feed is set it reads that file into the process and restores the
 # console input encoding. It has no other side effects.
@@ -395,9 +402,10 @@ function Write-PathSections {
 }
 
 # Run every case and remove the work directory.
-# Input is none. Output is the PASS and FAIL lines. It reads cases.txt and
-# fixtures.txt, writes files under work, removes work, and increments
-# $seen and $failed. It has no other side effects.
+# Input is none. Output is the PASS, SKIP, and z390-checks: FAIL lines.
+# It reads cases.txt and fixtures.txt, writes files under work, removes
+# work, and increments $seen and $failed. After a case it clears the
+# read-only attribute on the store. It has no other side effects.
 # It reads the cases, writes path sections, runs each case, then removes work.
 try {
     # caseFile is cases.txt. cases is the list of field maps.
@@ -419,25 +427,25 @@ try {
             continue
         }
         if ($map.ContainsKey('__bad')) {
-            [Console]::Error.WriteLine("FAIL $name unknown field $($map['__bad'])")
+            [Console]::Error.WriteLine("z390-checks: FAIL $name unknown field $($map['__bad'])")
             $failed++
             continue
         }
         $known = @('name','args','exit','stdout','stdout-contains','stdout-lacks','stderr-contains','stderr-lacks','stderr-prefix','start','stdin','start-file','stdin-file','file-contains','file-lacks','body','file','result','flavour','readonly','gh-exit','gh-stdout','gh-stderr','gh-stub','script','diff-file')
         $unknown = @($map.Keys | Where-Object { $known -notcontains $_ })
         if ($unknown.Count -gt 0) {
-            [Console]::Error.WriteLine("FAIL $name unknown field $($unknown -join ',')")
+            [Console]::Error.WriteLine("z390-checks: FAIL $name unknown field $($unknown -join ',')")
             $failed++
             continue
         }
         $exitText = [string]$map['exit']
         if (-not $map.ContainsKey('exit') -or $exitText.Length -eq 0) {
-            [Console]::Error.WriteLine("FAIL $name missing exit")
+            [Console]::Error.WriteLine("z390-checks: FAIL $name missing exit")
             $failed++
             continue
         }
         if ($exitText -notmatch '^[0-9]+$') {
-            [Console]::Error.WriteLine("FAIL $name exit not numeric")
+            [Console]::Error.WriteLine("z390-checks: FAIL $name exit not numeric")
             $failed++
             continue
         }
@@ -451,14 +459,14 @@ try {
             $hits = @($script:Scripts | Where-Object { $_.BaseName -ceq $want })
             if ($hits.Count -eq 1) { $chosen = $hits[0] }
             if ($null -eq $chosen) {
-                [Console]::Error.WriteLine("FAIL $name script not found")
+                [Console]::Error.WriteLine("z390-checks: FAIL $name script not found")
                 $failed++
                 continue
             }
         } elseif ($script:Scripts.Count -eq 1) {
             $chosen = $script:Scripts[0]
         } else {
-            [Console]::Error.WriteLine("FAIL $name script is required")
+            [Console]::Error.WriteLine("z390-checks: FAIL $name script is required")
             $failed++
             continue
         }
@@ -472,7 +480,7 @@ try {
         if ($map.ContainsKey('result') -and -not [string]::IsNullOrEmpty([string]$map['result']) -and (Test-PathLeaves $filesRoot $map['result'])) { $leaves = $true }
         if ($map.ContainsKey('diff-file') -and -not [string]::IsNullOrEmpty([string]$map['diff-file']) -and (Test-PathLeaves $work $map['diff-file'])) { $leaves = $true }
         if ($leaves) {
-            [Console]::Error.WriteLine("FAIL $name path leaves the work directory")
+            [Console]::Error.WriteLine("z390-checks: FAIL $name path leaves the work directory")
             $failed++
             continue
         }
@@ -487,7 +495,7 @@ try {
             # body is the fixture text written as the start store.
             $body = Get-FixtureBody $map['start']
             if ($null -eq $body) {
-                [Console]::Error.WriteLine("FAIL $name missing section $($map['start'])")
+                [Console]::Error.WriteLine("z390-checks: FAIL $name missing section $($map['start'])")
                 $failed++
                 continue
             }
@@ -496,7 +504,7 @@ try {
             # startPath is the start file copied onto the store.
             $startPath = Join-Path $checks (Join-Path 'files' $map['start-file'])
             if (-not (Test-Path -LiteralPath $startPath -PathType Leaf)) {
-                [Console]::Error.WriteLine("FAIL $name missing section $($map['start-file'])")
+                [Console]::Error.WriteLine("z390-checks: FAIL $name missing section $($map['start-file'])")
                 $failed++
                 continue
             }
@@ -543,7 +551,7 @@ try {
             # bodyText is the fixture written as the body file. bodyPath is that file.
             $bodyText = Get-FixtureBody $map['body']
             if ($null -eq $bodyText) {
-                [Console]::Error.WriteLine("FAIL $name missing section $($map['body'])")
+                [Console]::Error.WriteLine("z390-checks: FAIL $name missing section $($map['body'])")
                 $failed++
                 continue
             }
@@ -556,7 +564,7 @@ try {
             # diffPath is the diff file passed to the script.
             $diffPath = Join-Path $work (Join-Path 'files' $map['diff-file'])
             if (-not (Test-Path -LiteralPath $diffPath -PathType Leaf)) {
-                [Console]::Error.WriteLine("FAIL $name missing section files/$($map['diff-file'])")
+                [Console]::Error.WriteLine("z390-checks: FAIL $name missing section files/$($map['diff-file'])")
                 $failed++
                 continue
             }
@@ -569,7 +577,7 @@ try {
             # stdinBody is the fixture written as the stdin file.
             $stdinBody = Get-FixtureBody $map['stdin']
             if ($null -eq $stdinBody) {
-                [Console]::Error.WriteLine("FAIL $name missing section $($map['stdin'])")
+                [Console]::Error.WriteLine("z390-checks: FAIL $name missing section $($map['stdin'])")
                 $failed++
                 continue
             }
@@ -578,7 +586,7 @@ try {
         } elseif ($map.ContainsKey('stdin-file') -and -not [string]::IsNullOrEmpty([string]$map['stdin-file'])) {
             $feed = Join-Path $checks (Join-Path 'files' $map['stdin-file'])
             if (-not (Test-Path -LiteralPath $feed -PathType Leaf)) {
-                [Console]::Error.WriteLine("FAIL $name missing section $($map['stdin-file'])")
+                [Console]::Error.WriteLine("z390-checks: FAIL $name missing section $($map['stdin-file'])")
                 $failed++
                 continue
             }
@@ -703,7 +711,7 @@ try {
             }
         }
         if ($mismatch) {
-            [Console]::Error.WriteLine("FAIL $name $mismatch")
+            [Console]::Error.WriteLine("z390-checks: FAIL $name $mismatch")
             $failed++
         } else {
             [Console]::Out.WriteLine("PASS $name")

@@ -22,7 +22,7 @@ A skill does not name an absolute path. Every path in a skill is relative.
 
 A skill does not name a specific fork.
 
-A skill does not run `git add`, `git commit`, `git stash`, or `git push`. There is no exception.
+A skill does not run git add, except that z390-build stages a bash file it creates with git add --chmod=+x -- and that path. A skill does not run git commit, git stash, or git push.
 
 A skill runs a test only when that test is needed. When more than one test is needed, and those tests can run together, the skill runs them in parallel. `runchecks.sh` and `runchecks.ps1` are the exception that runs the skill checks one after another.
 

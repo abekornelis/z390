@@ -5,8 +5,8 @@
 # passes and every selftest catalog fails as its expect.txt requires. A
 # bad argument or a missing runner writes z390-runchecks: on stderr and
 # exits 8. A selftest directory with no expect.txt is skipped. Selftest
-# stdout and stderr are captured. A mismatch writes z390-runchecks: failed
-# and that directory, then exits 8.
+# stdout and stderr are captured. A catalog mismatch writes z390-runchecks:
+# and the available mismatch detail, then exits 8.
 # It reads cases under this directory and writes temporary files for each
 # selftest run, including a CRLF copy of emptyexit. It does not change the
 # caller's directory.
@@ -72,24 +72,31 @@ if [ "$found" -eq 0 ]; then
   fail "no checks in $root/skills"
 fi
 
-set +e
-# Selftest catalogs. Each one must exit 8, and each remaining expect.txt
-# line must occur in that run's stdout or stderr. Blank lines, # lines,
-# and powershell-* lines are skipped. dir is the checks directory.
-# out and err are its captured stdout and stderr. code is the runner's
-# exit status. line, kind, and text are one expect.txt field. hay is the
-# captured stream that field names.
-for dir in "$root"/selftest/*/checks; do
-  if [ ! -f "$dir/expect.txt" ]; then
-    continue
-  fi
+# Run one selftest catalog and require exit 8 plus the expect.txt lines.
+# Input is the checks directory in $1 and the failure label in $2. Output
+# is none on success. A wrong exit or a missing expect.txt line writes
+# z390-runchecks: and the label, then exits 8. It starts the runner and
+# reads expect.txt and the captured streams. It writes and removes two
+# temporary capture files. It has no other side effects.
+# dir is the checks directory. label is the failure-text prefix. out and
+# err are the captured stdout and stderr paths. code is the runner exit.
+# line is one expect.txt line. kind and text are one expect.txt field.
+# hay is the captured stream that field names. out_text and err_text are
+# the captured streams kept in a mismatch line.
+# It starts the runner, requires exit 8, then matches each remaining
+# expect.txt field. Blank lines, # lines, and powershell-* lines are skipped.
+check_catalog() {
+  local dir=$1 label=$2
+  local out err code line kind text hay out_text err_text
   out=$(mktemp)
   err=$(mktemp)
   bash "$runner" "$dir" >"$out" 2>"$err"
   code=$?
   if [ "$code" -ne 8 ]; then
+    out_text=$(cat "$out")
+    err_text=$(cat "$err")
     rm -f "$out" "$err"
-    fail "failed $dir"
+    fail "$label $dir exit $code expected 8 stdout $out_text stderr $err_text"
   fi
   while IFS= read -r line || [ -n "$line" ]; do
     line=${line%$'\r'}
@@ -104,19 +111,31 @@ for dir in "$root"/selftest/*/checks; do
       stderr|bash-stderr) hay=$(cat "$err") ;;
       stdout|bash-stdout) hay=$(cat "$out") ;;
       *)
+        out_text=$(cat "$out")
+        err_text=$(cat "$err")
         rm -f "$out" "$err"
-        fail "failed $dir"
+        fail "$label $dir expect.txt $kind $text stdout $out_text stderr $err_text"
         ;;
     esac
     case "$hay" in
       *"$text"*) ;;
       *)
         rm -f "$out" "$err"
-        fail "failed $dir"
+        fail "$label $dir expect.txt $kind $text stream $hay"
         ;;
     esac
   done < "$dir/expect.txt"
   rm -f "$out" "$err"
+}
+
+set +e
+# Selftest catalogs. Each one must fail as its expect.txt requires.
+# dir is one checks directory.
+for dir in "$root"/selftest/*/checks; do
+  if [ ! -f "$dir/expect.txt" ]; then
+    continue
+  fi
+  check_catalog "$dir" failed
 done
 
 # CRLF copy of emptyexit. The stored catalog stays LF. The copy's cases.txt
@@ -133,43 +152,8 @@ while IFS= read -r line || [ -n "$line" ]; do
   printf '%s\r\n' "$line" >> "$cases_crlf.out"
 done < "$root/selftest/emptyexit/checks/cases.txt"
 mv "$cases_crlf.out" "$cases_crlf"
-# dir is the copied checks directory. out and err are its captured stdout
-# and stderr. code is the runner's exit status. line, kind, and text are
-# one expect.txt field. hay is the captured stream that field names.
+# dir is the copied checks directory.
 dir=$crlf_tmp/emptyexit/checks
-out=$(mktemp)
-err=$(mktemp)
-bash "$runner" "$dir" >"$out" 2>"$err"
-code=$?
-if [ "$code" -ne 8 ]; then
-  rm -f "$out" "$err"
-  fail "failed CRLF copy $dir"
-fi
-while IFS= read -r line || [ -n "$line" ]; do
-  line=${line%$'\r'}
-  case "$line" in
-    ''|'#'*) continue ;;
-    powershell-*) continue ;;
-  esac
-  kind=${line%%:*}
-  text=${line#*:}
-  text=${text# }
-  case "$kind" in
-    stderr|bash-stderr) hay=$(cat "$err") ;;
-    stdout|bash-stdout) hay=$(cat "$out") ;;
-    *)
-      rm -f "$out" "$err"
-      fail "failed CRLF copy $dir"
-      ;;
-  esac
-  case "$hay" in
-    *"$text"*) ;;
-    *)
-      rm -f "$out" "$err"
-      fail "failed CRLF copy $dir"
-      ;;
-  esac
-done < "$dir/expect.txt"
-rm -f "$out" "$err"
+check_catalog "$dir" "failed CRLF copy"
 set -e
 exit 0

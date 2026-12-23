@@ -174,6 +174,12 @@ if ($live) {
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
         Fail-Run "${bodyArg}: cannot be read"
     }
+    # Read the --body-file bytes.
+    # Input is target, the --body-file path, and bodyArg, the argument text
+    # used in a failure message. Output is statusBytes, the file bytes. An
+    # unreadable file writes z390-change-list: and exits 8. It reads target.
+    # It has no other side effects.
+    # It reads all bytes of target, and Fail-Run when that read fails.
     try {
         $statusBytes = [IO.File]::ReadAllBytes($target)
     }

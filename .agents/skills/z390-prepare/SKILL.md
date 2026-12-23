@@ -53,11 +53,11 @@ Separate what is decided from what is still open. An open choice is a question i
 
 Name the companion work the z390 skill and the z390-coding skill require for this change, including tests, both script flavours, maintenance marks, comments, and doc updates when that skill requires them.
 
-When the change creates a bash file, the plan names that file and states that its stored mode is executable. The plan names the analyst's `git ls-files -s` check for that path after the file is tracked, and a stored mode other than `100755` as the failed result. The plan states that the build does not run that check, and that an untracked new bash file means the build reports that it is not done.
+When the change creates a bash file, the plan names that file, states that the build stages it at stored mode `100755`, and names the build's `git ls-files -s` check. A stored mode other than `100755` is the failed result.
 
 When the change adds or edits a routine, a block, a data area, a script variable, or a Java variable, the plan names the comment work the z390-coding skill requires for that code. The plan does not draft each comment sentence. Build composes those comments.
 
-The plan names the `z390-change-list` run, and the build's reading of each listed file the coding rules cover, as a check. A listed file whose required comment is missing is the failed result.
+The plan names the `z390-change-list` run, and the build's reading of each listed file the coding rules cover, as a check. A listed file whose required comment is missing or incomplete is the failed result.
 
 When the change makes an LLM-suite case or fixture unneeded under `.agents/skills/z390-llm/SKILL.md`, the plan names that case and that fixture as a drop. The z390 skill points at that file for LLM suite rules.
 

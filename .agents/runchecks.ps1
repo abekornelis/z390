@@ -5,8 +5,8 @@
 # selftest catalog fails as its expect.txt requires. A bad argument or a
 # missing runner writes z390-runchecks: on stderr and exits 8. A selftest
 # directory with no expect.txt is skipped. Selftest stdout and stderr are
-# captured. A mismatch writes z390-runchecks: failed and that directory,
-# then exits 8.
+# captured. A catalog mismatch writes z390-runchecks: and the available
+# mismatch detail, then exits 8.
 # It reads cases under this directory and writes temporary files for each
 # selftest run. It does not change the caller's directory.
 # It rejects arguments other than tron and troff, runs each skill checks
@@ -58,8 +58,10 @@ foreach ($arg in $args) {
 }
 
 # Choose powershell.exe, or pwsh when powershell.exe is absent.
-# Input is none. Output is the executable path. It has no side effects.
-# It stops with z390-runchecks: when neither command exists.
+# Input is none. Output is the executable path. It reads the command
+# lookup for powershell.exe and pwsh. It has no other side effects.
+# It stops with z390-runchecks: powershell.exe and pwsh were not found
+# when neither command exists.
 # It looks up powershell.exe, then pwsh.
 function Get-HostExe {
     # ps is powershell.exe, when it is on the path.
@@ -68,7 +70,7 @@ function Get-HostExe {
     # pwsh is the PowerShell command, when powershell.exe is absent.
     $pwsh = Get-Command -Name pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $pwsh) { return $pwsh.Source }
-    Fail-Run 'powershell.exe not found'
+    Fail-Run 'powershell.exe and pwsh were not found'
 }
 
 # The PowerShell host used to start the runner.
@@ -124,22 +126,22 @@ function Test-Catalog {
     if (Test-Path -LiteralPath $errFile) { $errText = [IO.File]::ReadAllText($errFile) }
     Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
     # Require exit 8, then match each remaining expect.txt field.
-    if ($proc.ExitCode -ne 8) { Fail-Run "failed $Dir" }
+    if ($proc.ExitCode -ne 8) { Fail-Run "failed $Dir exit $($proc.ExitCode) expected 8 stdout $outText stderr $errText" }
     # raw is one expect.txt line.
     foreach ($raw in [IO.File]::ReadAllLines((Join-Path $Dir 'expect.txt'))) {
         $line = $raw.TrimEnd("`r")
         if ($line.Length -eq 0 -or $line.StartsWith('#')) { continue }
         if ($line.StartsWith('bash-')) { continue }
         $mark = $line.IndexOf(':')
-        if ($mark -lt 1) { Fail-Run "failed $Dir" }
+        if ($mark -lt 1) { Fail-Run "failed $Dir expect.txt $line stdout $outText stderr $errText" }
         $kind = $line.Substring(0, $mark)
         $text = $line.Substring($mark + 1)
         if ($text.StartsWith(' ')) { $text = $text.Substring(1) }
         $hay = $null
         if ($kind -eq 'stderr' -or $kind -eq 'powershell-stderr') { $hay = $errText }
         elseif ($kind -eq 'stdout' -or $kind -eq 'powershell-stdout') { $hay = $outText }
-        else { Fail-Run "failed $Dir" }
-        if (-not $hay.Contains($text)) { Fail-Run "failed $Dir" }
+        else { Fail-Run "failed $Dir expect.txt $kind $text stdout $outText stderr $errText" }
+        if (-not $hay.Contains($text)) { Fail-Run "failed $Dir expect.txt $kind $text stream $hay" }
     }
 }
 
@@ -173,7 +175,7 @@ function Test-Trace {
     Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
     $has = $errText.Contains('z390-checks: trace')
     if ($proc.ExitCode -ne 0 -or ($WantTrace -and -not $has) -or (-not $WantTrace -and $has)) {
-        Fail-Run 'failed trace'
+        Fail-Run "failed trace want $WantTrace exit $($proc.ExitCode) has $has"
     }
 }
 

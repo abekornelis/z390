@@ -1,4 +1,4 @@
-powershell-stderr: FAIL ps-bad unknown field
+powershell-stderr: z390-checks: FAIL ps-bad unknown field
 powershell-stdout: SKIP bash-bad
-bash-stderr: FAIL bash-bad unknown field
+bash-stderr: z390-checks: FAIL bash-bad unknown field
 bash-stdout: SKIP ps-bad

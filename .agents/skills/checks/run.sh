@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run the bash flavour of one skill's regression cases.
-# Input is one argument, the checks directory. Output is PASS, FAIL, and
-# SKIP lines, and exit 0 when every bash case passes. A bad argument, a
-# missing script or cases file, or a failed case writes z390-checks: or
-# FAIL on stderr and exits 8.
+# Input is one argument, the checks directory. Output is PASS, SKIP, and
+# z390-checks: FAIL lines, and exit 0 when every bash case passes. A bad
+# argument, a missing script or cases file, or a failed case writes
+# z390-checks: on stderr and exits 8.
 # It reads cases.txt and fixtures.txt, writes a temporary work directory,
 # and removes that directory on exit. It does not change the caller's
 # directory.
@@ -190,9 +190,9 @@ reset_case() {
   diff_file=
 }
 
-# Run one case and print PASS, FAIL, or SKIP.
+# Run one case and print PASS, z390-checks: FAIL, or SKIP.
 # Input is none. It reads the case fields set by the case reader, scripts,
-# checks, and work. Output is one PASS, FAIL, or SKIP line. It increments
+# checks, and work. Output is one PASS, z390-checks: FAIL, or SKIP line. It increments
 # seen, and increments fails when the case fails. It writes files under work
 # and may change the store file's write permission. The names script, base,
 # dest, saved, stubdir, child_path, arg_array, cmd, body_path, out, err,
@@ -217,18 +217,18 @@ run_case() {
     return
   fi
   if [ -n "$bad_field" ]; then
-    printf 'FAIL %s unknown field %s\n' "$name" "$bad_field" >&2
+    printf 'z390-checks: FAIL %s unknown field %s\n' "$name" "$bad_field" >&2
     fails=$((fails + 1))
     return
   fi
   if [ -z "$exit_code" ]; then
-    printf 'FAIL %s missing exit\n' "$name" >&2
+    printf 'z390-checks: FAIL %s missing exit\n' "$name" >&2
     fails=$((fails + 1))
     return
   fi
   case "$exit_code" in
     *[!0-9]*)
-      printf 'FAIL %s exit not numeric\n' "$name" >&2
+      printf 'z390-checks: FAIL %s exit not numeric\n' "$name" >&2
       fails=$((fails + 1))
       return
       ;;
@@ -243,14 +243,14 @@ run_case() {
       fi
     done
     if [ -z "$script" ]; then
-      printf 'FAIL %s script not found\n' "$name" >&2
+      printf 'z390-checks: FAIL %s script not found\n' "$name" >&2
       fails=$((fails + 1))
       return
     fi
   elif [ "${#scripts[@]}" -eq 1 ]; then
     script=${scripts[0]}
   else
-    printf 'FAIL %s script is required\n' "$name" >&2
+    printf 'z390-checks: FAIL %s script is required\n' "$name" >&2
     fails=$((fails + 1))
     return
   fi
@@ -261,7 +261,7 @@ run_case() {
     || { [ -n "$stdin_file" ] && path_leaves "$stdin_file"; } \
     || { [ -n "$result_file" ] && path_leaves "$result_file"; } \
     || { [ -n "$diff_file" ] && path_leaves "$diff_file"; }; then
-    printf 'FAIL %s path leaves the work directory\n' "$name" >&2
+    printf 'z390-checks: FAIL %s path leaves the work directory\n' "$name" >&2
     fails=$((fails + 1))
     return
   fi
@@ -271,13 +271,13 @@ run_case() {
   rm -f "$dest"
   if [ -n "$start" ]; then
     section_body "$start" >"$dest" || {
-      printf 'FAIL %s missing section %s\n' "$name" "$start" >&2
+      printf 'z390-checks: FAIL %s missing section %s\n' "$name" "$start" >&2
       fails=$((fails + 1))
       return
     }
   elif [ -n "$start_file" ]; then
     if [ ! -f "$checks/files/$start_file" ]; then
-      printf 'FAIL %s missing section %s\n' "$name" "$start_file" >&2
+      printf 'z390-checks: FAIL %s missing section %s\n' "$name" "$start_file" >&2
       fails=$((fails + 1))
       return
     fi
@@ -337,7 +337,7 @@ EOF
   if [ -n "$body_name" ]; then
     body_path="$work/${name}.body"
     section_body "$body_name" >"$body_path" || {
-      printf 'FAIL %s missing section %s\n' "$name" "$body_name" >&2
+      printf 'z390-checks: FAIL %s missing section %s\n' "$name" "$body_name" >&2
       fails=$((fails + 1))
       return
     }
@@ -348,7 +348,7 @@ EOF
   fi
   if [ -n "$diff_file" ]; then
     if [ ! -f "$work/files/$diff_file" ]; then
-      printf 'FAIL %s missing section %s\n' "$name" "files/$diff_file" >&2
+      printf 'z390-checks: FAIL %s missing section %s\n' "$name" "files/$diff_file" >&2
       fails=$((fails + 1))
       return
     fi
@@ -360,13 +360,13 @@ EOF
   if [ -n "$stdin_name" ]; then
     feed="$work/${name}.stdin"
     section_body "$stdin_name" >"$feed" || {
-      printf 'FAIL %s missing section %s\n' "$name" "$stdin_name" >&2
+      printf 'z390-checks: FAIL %s missing section %s\n' "$name" "$stdin_name" >&2
       fails=$((fails + 1))
       return
     }
   elif [ -n "$stdin_file" ]; then
     if [ ! -f "$checks/files/$stdin_file" ]; then
-      printf 'FAIL %s missing section %s\n' "$name" "$stdin_file" >&2
+      printf 'z390-checks: FAIL %s missing section %s\n' "$name" "$stdin_file" >&2
       fails=$((fails + 1))
       return
     fi
@@ -463,7 +463,7 @@ EOF
   done
 
   if [ -n "$mismatch" ]; then
-    printf 'FAIL %s %s\n' "$name" "$mismatch" >&2
+    printf 'z390-checks: FAIL %s %s\n' "$name" "$mismatch" >&2
     fails=$((fails + 1))
   else
     printf 'PASS %s\n' "$name"

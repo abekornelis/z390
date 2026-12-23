@@ -92,7 +92,7 @@ function Get-FileKind {
 }
 
 # Take a Java method name from one source line.
-# Input is Text. Output is the name, or null when the line is not a method
+# Input is Text, one source line. Output is the name, or null when the line is not a method
 # declaration. It has no side effects.
 # Locals are code, the line without a trailing brace; braceAt, the brace
 # index; parenAt, the parenthesis index; before, the text before that
@@ -207,7 +207,7 @@ function Get-RoutineName {
 }
 
 # Find the closing brace of a routine, or report that it has none.
-# Input is Lines, Start as a zero-based index, and Lang. Output is a table
+# Input is Lines, the source lines; Start as a zero-based index; and Lang, the language of those lines. Output is a table
 # with End, the one-based end line, and Braced, true when a brace was seen.
 # End is 0 and Braced is false when no brace was seen. It has no side effects.
 # Locals are depth, the brace depth; seen, true when a brace was opened;

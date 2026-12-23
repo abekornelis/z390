@@ -6,7 +6,7 @@
 # Output for get is one JSON line on stdout, status stored or absent, and
 # exit 0. set writes the store and exits 0 with no stdout. A bad argument
 # or a bad store writes z390-config: on stderr and exits 8.
-# An unexpected failure writes z390-config: unexpected failure and the line number, and exits 8.
+# An unexpected failure writes z390-config: unexpected failure, the line number, and the exception message, and exits 8.
 # It reads and writes the store file. set creates the store when it is
 # absent. It does not change the caller's directory.
 # It checks the arguments, reads the set line, loads the store, then either
@@ -26,14 +26,16 @@ function Fail-Run {
 }
 
 # Report an unexpected failure and stop.
-# Input is none. Output is z390-config: unexpected failure and the line
-# number on stderr, and exit 8. It has no side effects.
+# Input is the PowerShell error record in $_. Output is z390-config:
+# unexpected failure, the line number, and the exception message on
+# stderr, and exit 8. It reads $_.InvocationInfo and
+# $_.Exception.Message. It has no other side effects.
 # lineNo is the line where the unexpected failure was raised.
 # It writes the line and exits.
 trap {
     # lineNo is the line where the unexpected failure was raised.
     $lineNo = $_.InvocationInfo.ScriptLineNumber
-    [Console]::Error.WriteLine("z390-config: unexpected failure at line $lineNo")
+    [Console]::Error.WriteLine("z390-config: unexpected failure at line $lineNo $($_.Exception.Message)")
     exit 8
 }
 
@@ -316,7 +318,7 @@ function Assert-JsonText {
         Fail-Run "invalid JSON in $script:jp"
     }
     # Read one item object and append it to the store lists.
-    # Input is Name. $script:ji is at the opening brace. Output is none. It
+    # Input is Name, the item name. $script:ji is at the opening brace. Output is none. It
     # appends the name, value, and default flag, and advances $script:ji past
     # the object. A missing value, a non-string value, a non-boolean default,
     # an unexpected member, or invalid JSON calls Fail-Run, which
@@ -471,7 +473,7 @@ function Read-StdinLineBytes {
 }
 
 # Load the store file into the item lists.
-# Input is Path. Output is none. It clears and refills $script:names,
+# Input is Path, the store file. Output is none. It clears and refills $script:names,
 # $script:values, and $script:defaults. A path that is a directory, a
 # disallowed byte, or invalid JSON calls Fail-Run, which exits 8. It reads
 # the file and has no other side effects.
@@ -499,7 +501,7 @@ function Import-Store {
 }
 
 # Write the item lists back to the store file.
-# Input is Path. It reads the item lists. Output is none. It replaces the
+# Input is Path, the store file. It reads the item lists. Output is none. It replaces the
 # store file, using a temporary file that it removes. A write failure stops
 # the script through the error preference. It has no other side effects.
 # Locals are sb, the JSON text builder; n, the item index; comma, the

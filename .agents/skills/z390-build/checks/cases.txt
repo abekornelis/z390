@@ -22,3 +22,13 @@ name: edited-path
 args: --body-file .agents/skills/z390-build/checks/files/edited.binary.status
 exit: 0
 stdout: keep.txt
+
+name: renamed-path
+args: --body-file .agents/skills/z390-build/checks/files/renamed.binary.status
+exit: 0
+stdout: new.txt
+
+name: copied-path
+args: --body-file .agents/skills/z390-build/checks/files/copied.binary.status
+exit: 0
+stdout: copied.txt

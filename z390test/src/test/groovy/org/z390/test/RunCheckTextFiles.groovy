@@ -22,6 +22,8 @@ class RunCheckTextFiles extends z390Test {
     // *Changed to check nothing.
     // Input is none. Output is none. A wrong exit or a missing Checked 0
     // fails the test. It creates and removes a temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_cleanChanged() {
         // work is the temporary checkout for this case.
@@ -39,6 +41,8 @@ class RunCheckTextFiles extends z390Test {
     // Change one committed good text file and require *Changed to check it.
     // Input is none. Output is none. A missing Checked 1 fails the test.
     // It creates and removes a temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_oneChangedGood() {
         // work is the temporary checkout for this case.
@@ -58,6 +62,8 @@ class RunCheckTextFiles extends z390Test {
     // to match.
     // Input is none. Output is none. A missing Checked 2 fails the test.
     // It creates and removes a temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_moreThanOneChangedGood() {
         // work is the temporary checkout for this case.
@@ -78,6 +84,8 @@ class RunCheckTextFiles extends z390Test {
     // Input is none. Output is none. *Changed must exit 0 and omit that
     // path. *All must exit 1 and name that path. It creates and removes a
     // temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_unchangedMissingEol() {
         // work is the temporary checkout for this case.
@@ -99,6 +107,8 @@ class RunCheckTextFiles extends z390Test {
     // Change a tracked file so it has no final line ending.
     // Input is none. Output is none. *Changed must exit 1 and name that
     // path. It creates and removes a temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_changedMissingEol() {
         // work is the temporary checkout for this case.
@@ -117,6 +127,8 @@ class RunCheckTextFiles extends z390Test {
     // Add an untracked file with no final line ending.
     // Input is none. Output is none. *Changed must exit 1 and name that
     // path. It creates and removes a temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_untrackedMissingEol() {
         // work is the temporary checkout for this case.
@@ -135,6 +147,8 @@ class RunCheckTextFiles extends z390Test {
     // Delete a tracked path and require *Changed to skip it.
     // Input is none. Output is none. The report must not name that path as
     // unreadable. It creates and removes a temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_deletedPath() {
         // work is the temporary checkout for this case.
@@ -154,6 +168,8 @@ class RunCheckTextFiles extends z390Test {
     // Pass an argument other than *All or *Changed.
     // Input is none. Output is none. The checker must exit 8 and write the
     // usage line. It creates and removes a temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_badArgument() {
         // work is the temporary checkout for this case.
@@ -168,23 +184,27 @@ class RunCheckTextFiles extends z390Test {
         }
     }
 
-    // Rename a committed file that has no final line ending.
-    // Input is none. Output is none. *Changed must exit 1 and name the new
-    // path. The old path must not be reported as unreadable. It creates and
-    // removes a temporary checkout.
+    // Rename a committed file that has no final line ending. The source
+    // name is xxxkeep.txt, whose unread porcelain slice is keep.txt.
+    // Input is none. Output is none. *Changed must exit 1, name the new
+    // path, and check one file. The old path must not be reported as
+    // unreadable. It creates and removes a temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_renamedMissingEol() {
         // work is the temporary checkout for this case.
         Path work = newCheckout(['keep.txt': 'keep\n'])
         try {
-            writeText(work.resolve('old.txt'), 'old')
-            runGit(work, ['add', 'old.txt'])
+            writeText(work.resolve('xxxkeep.txt'), 'old')
+            runGit(work, ['add', 'xxxkeep.txt'])
             runGit(work, ['commit', '-m', 'old'])
-            runGit(work, ['mv', 'old.txt', 'new.txt'])
+            runGit(work, ['mv', 'xxxkeep.txt', 'new.txt'])
             // result is the checker exit and streams.
             def result = runChecker(work, '*Changed')
             assert result.code == 1, reportOf(result)
             assert combined(result).contains('new.txt'), reportOf(result)
+            assert combined(result).contains('Checked 1'), reportOf(result)
             assert !combined(result).contains('Unreadable'), reportOf(result)
         } finally {
             deleteTree(work)
@@ -193,9 +213,12 @@ class RunCheckTextFiles extends z390Test {
 
     // Copy a committed file to a new path that has no final line ending.
     // The source text is long enough for git copy detection. The source is
-    // modified, and that change is staged with the copy. Input is none.
-    // Output is none. Git status must report a copy. *Changed must exit 1
-    // and name the new path. It creates and removes a temporary checkout.
+    // modified, left without a final line ending, and that change is staged
+    // with the copy. Input is none. Output is none. Git status must report
+    // a copy. *Changed must exit 1 and name both source.txt and copied.txt.
+    // It creates and removes a temporary checkout.
+    // It builds the checkout, applies the case change, runs the checker,
+    // and asserts the result.
     @Test
     void test_copiedMissingEol() {
         // work is the temporary checkout for this case.
@@ -207,17 +230,19 @@ class RunCheckTextFiles extends z390Test {
             writeText(work.resolve('source.txt'), copyText + '\n')
             runGit(work, ['add', 'source.txt'])
             runGit(work, ['commit', '-m', 'source'])
-            writeText(work.resolve('source.txt'), copyText + 'changed\n')
+            writeText(work.resolve('source.txt'), copyText + 'changed')
             writeText(work.resolve('copied.txt'), copyText + 'changed')
             runGit(work, ['add', 'source.txt', 'copied.txt'])
             // status is the porcelain status of the temporary checkout.
             def status = runCommand(work, ['git', 'status', '--porcelain'])
             assert status.code == 0, reportOf(status)
+            // it is one porcelain status line.
             assert status.out.readLines().any { it.startsWith('C') }, reportOf(status)
             // result is the checker exit and streams.
             def result = runChecker(work, '*Changed')
             assert result.code == 1, reportOf(result)
             assert combined(result).contains('copied.txt'), reportOf(result)
+            assert combined(result).contains('source.txt'), reportOf(result)
         } finally {
             deleteTree(work)
         }
@@ -235,6 +260,7 @@ class RunCheckTextFiles extends z390Test {
         Files.copy(new File(basePath('.gitattributes')).toPath(), work.resolve('.gitattributes'), StandardCopyOption.REPLACE_EXISTING)
         Files.copy(new File(basePath('bash', 'checktextfiles')).toPath(), work.resolve('bash').resolve('checktextfiles'), StandardCopyOption.REPLACE_EXISTING)
         Files.copy(new File(basePath('bat', 'CheckTextFiles.PS1')).toPath(), work.resolve('bat').resolve('CheckTextFiles.PS1'), StandardCopyOption.REPLACE_EXISTING)
+        // name is one file path in files. text is that file's text.
         files.each { name, text -> writeText(work.resolve(name.toString()), text.toString()) }
         runGit(work, ['init'])
         runGit(work, ['config', 'user.email', 'checktext@example.com'])
@@ -256,7 +282,8 @@ class RunCheckTextFiles extends z390Test {
     // Input is work, the temporary checkout, and args, the git arguments.
     // Output is none. A nonzero git exit fails the test. It starts git in
     // work and reads that result. GIT_DIR and GIT_WORK_TREE are removed
-    // from the child so git uses that checkout. It has no other side
+    // from the child so git uses that checkout. Commands such as init,
+    // add, commit, and mv write that checkout. It has no other side
     // effects.
     // It builds the git command, runs it, and asserts exit 0.
     void runGit(Path work, List args) {
@@ -264,13 +291,18 @@ class RunCheckTextFiles extends z390Test {
         List cmd = ['git'] + args
         // result is git's exit and streams.
         def result = runCommand(work, cmd)
-        assert result.code == 0, "git ${args.join(' ')} failed: ${reportOf(result)}"
+        assert result.code == 0, "RunCheckTextFiles.groovy: git ${args.join(' ')} failed: ${reportOf(result)}"
     }
 
     // Run the checker that this operating system uses.
-    // Input is work and arg. Output is the checker exit and streams. On
-    // Windows it starts powershell, then pwsh, with -NoProfile -File. On
-    // any other system it starts bash/checktextfiles.
+    // Input is work, the temporary checkout, and arg, the checker argument.
+    // Output is the checker exit and streams. It reads os. On Windows it
+    // reads PATH, and it may read the Windows PowerShell path, through
+    // commandPath. It starts the checker in work through runCommand, which
+    // removes GIT_DIR and GIT_WORK_TREE from the child and reads the
+    // child's streams and exit. It has no other side effects.
+    // On Windows it starts powershell, then pwsh, with -NoProfile -File.
+    // On any other system it starts bash/checktextfiles.
     def runChecker(Path work, String arg) {
         if (os.startsWith('Windows')) {
             // host is powershell.exe, or pwsh when powershell is absent.
@@ -278,7 +310,7 @@ class RunCheckTextFiles extends z390Test {
             if (host == null) {
                 host = commandPath('pwsh')
             }
-            assert host != null, 'powershell.exe and pwsh are missing'
+            assert host != null, 'RunCheckTextFiles.groovy: powershell.exe and pwsh are missing'
             return runCommand(work, [host, '-NoProfile', '-File', work.resolve('bat').resolve('CheckTextFiles.PS1').toString(), arg])
         }
         return runCommand(work, ['bash', work.resolve('bash').resolve('checktextfiles').toString(), arg])
@@ -322,6 +354,7 @@ class RunCheckTextFiles extends z390Test {
     // map.
     def runCommand(Path work, List cmd) {
         // builder starts the command in the temporary checkout.
+        // it is one command word.
         ProcessBuilder builder = new ProcessBuilder(cmd.collect { it.toString() })
         builder.directory(work.toFile())
         builder.environment().remove('GIT_DIR')
@@ -345,11 +378,12 @@ class RunCheckTextFiles extends z390Test {
     }
 
     // Format a checker or git result for an assertion message.
-    // Input is result, the map with code, out, and err. Output is the exit
-    // and both streams. It has no side effects.
-    // It writes the exit, stdout, and stderr into one string.
+    // Input is result, the map with code, out, and err. Output is
+    // RunCheckTextFiles.groovy: and the exit and both streams. It has no
+    // side effects.
+    // It writes the script name, the exit, stdout, and stderr into one string.
     String reportOf(def result) {
-        return "exit ${result.code}\nstdout:\n${result.out}\nstderr:\n${result.err}"
+        return "RunCheckTextFiles.groovy: exit ${result.code}\nstdout:\n${result.out}\nstderr:\n${result.err}"
     }
 
     // Remove a temporary checkout.

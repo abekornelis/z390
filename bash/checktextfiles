@@ -28,10 +28,7 @@
 #
 #   bash/checktextfiles [*All|*Changed]
 #
-# Exit 0 when nothing was reported, 1 when a control byte, a missing line
-# ending, an unreadable path, or a git failure was reported, 2 when this
-# directory is not a checkout with .gitattributes, 8 when an argument is
-# not *All or *Changed.
+# Exit 0 when nothing was reported, 1 when a control byte, a missing line ending, or an unreadable path was reported, 2 when this directory is not a checkout with .gitattributes, 8 when an argument is not *All or *Changed or when a git failure was reported.
 #
 # Requires bash 3.2 or newer, plus git, od, awk, and sort. od reads every
 # byte, including NUL, which line-oriented tools would skip.
@@ -139,8 +136,9 @@ is_plain_text() {
 }
 
 # Collect the *Changed file list into entries and paths.
-# Input is none. Output is none. It writes $tmp/entries, $tmp/paths,
-# $tmp/status, $tmp/status.err, $tmp/changed, $tmp/changed.raw,
+# Input is none. Output is none on success. A failed git status or
+# git ls-files writes checktextfiles: and exits 8. It writes $tmp/entries,
+# $tmp/paths, $tmp/status, $tmp/status.err, $tmp/changed, $tmp/changed.raw,
 # $tmp/ls-one, and $tmp/ls-one.err. It reads git and the working tree.
 # path is one changed or untracked path. mode is its tracked mode, or
 # 100644 for an untracked regular file. record is the ls-files line for a
@@ -155,8 +153,8 @@ collect_changed() {
     if ! run_git "$tmp/status" "$tmp/status.err" status --porcelain -z -uall; then
         rc=$?
         detail=$(tr '\n' ' ' < "$tmp/status.err" | sed 's/[[:space:]]*$//')
-        echo "git status --porcelain -z -uall failed ($rc): $detail" >&2
-        exit 1
+        echo "checktextfiles: git status --porcelain -z -uall failed ($rc): $detail" >&2
+        exit 8
     fi
     : > "$tmp/changed"
     : > "$tmp/changed.raw"
@@ -214,8 +212,8 @@ collect_changed() {
         else
             rc=$?
             detail=$(tr '\n' ' ' < "$tmp/ls-one.err" | sed 's/[[:space:]]*$//')
-            echo "git ls-files -s -- $path failed ($rc): $detail" >&2
-            exit 1
+            echo "checktextfiles: git ls-files -s -- $path failed ($rc): $detail" >&2
+            exit 8
         fi
         if [ -n "$record" ]; then
             mode=${record%% *}
@@ -257,8 +255,8 @@ else
         # rc is git's exit status. detail is its stderr on one line.
         rc=$?
         detail=$(tr '\n' ' ' < "$tmp/ls-files.err" | sed 's/[[:space:]]*$//')
-        echo "git ls-files -s -z failed ($rc): $detail" >&2
-        exit 1
+        echo "checktextfiles: git ls-files -s -z failed ($rc): $detail" >&2
+        exit 8
     fi
 
     # ls-files -s -z records are "<mode> <object> <stage>\t<path>\0".
@@ -270,8 +268,8 @@ else
         case $record in
             *$'\t'*) ;;
             *)
-                echo "git ls-files returned a record without a path" >&2
-                exit 1
+                echo "checktextfiles: git ls-files returned a record without a path" >&2
+                exit 8
                 ;;
         esac
         mode=${record%% *}
@@ -296,8 +294,8 @@ if [ -s "$tmp/paths" ]; then
     rc=$?
     if [ "$rc" -ne 0 ]; then
         detail=$(tr '\n' ' ' < "$tmp/check-attr.err" | sed 's/[[:space:]]*$//')
-        echo "git check-attr --stdin -z text eol failed ($rc): $detail" >&2
-        exit 1
+        echo "checktextfiles: git check-attr --stdin -z text eol failed ($rc): $detail" >&2
+        exit 8
     fi
 
     field_n=0
@@ -318,8 +316,8 @@ if [ -s "$tmp/paths" ]; then
         field_n=$((field_n + 1))
     done < "$tmp/check-attr"
     if [ $((field_n % 3)) -ne 0 ]; then
-        echo "git check-attr returned an unexpected record layout" >&2
-        exit 1
+        echo "checktextfiles: git check-attr returned an unexpected record layout" >&2
+        exit 8
     fi
 fi
 

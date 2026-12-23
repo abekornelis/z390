@@ -1,9 +1,11 @@
 #!/bin/bash
 # runchecktextfiles: run the *Changed cases of bash/checktextfiles.
 # Input is none. Output is the checker report of each case, and a case
-# name on failure. Exit 0 when every case matches. A wrong exit or a
-# missing report line writes runchecktextfiles: and exits with that
-# checker status, or with 8 when the report text is wrong.
+# name on failure. A failed checker case also writes the saved checker
+# streams on stderr. Exit 0 when every case matches, including a case whose
+# expected checker exit is 1. An unexpected checker exit, a failed git
+# command, a missing required command, a failed temporary directory, or a
+# missing report line writes runchecktextfiles: and exits 8.
 # It creates and removes a temporary git checkout and a capture directory
 # outside that checkout, copies the checker and .gitattributes into the
 # checkout, and runs git there. It does not change the real clone.
@@ -27,20 +29,20 @@ cleanup() {
 
 # Report a case failure and stop.
 # Input is the case name in $1 and the detail in $2. Output is
-# runchecktextfiles: and that text on stderr. It reads status. It exits
-# with status, or with 8 when status is 0. It has no other side effects.
+# runchecktextfiles: and that text on stderr. It exits 8. It has no other
+# side effects.
 # It writes the line and exits.
 fail_case() {
     printf '%s\n' "runchecktextfiles: $1: $2" >&2
-    if [ "$status" -eq 0 ]; then
-        exit 8
-    fi
-    exit "$status"
+    exit 8
 }
 
 # Run git in the temporary checkout.
-# Input is the git arguments. Output is git's streams. A nonzero git exit
+# Input is the git arguments, the git command words. Output is git's
+# streams. A nonzero git exit assigns status, the last git exit, and
 # calls fail_case. GIT_DIR and GIT_WORK_TREE are unset for that command.
+# Commands such as init, add, commit, and mv write the temporary checkout.
+# It has no other side effects.
 # It runs git -C work.
 run_git() {
     if ! env -u GIT_DIR -u GIT_WORK_TREE git -C "$work" "$@"; then
@@ -69,31 +71,40 @@ run_checker() {
 }
 
 # Require a checker exit.
-# Input is the case name and the expected exit. Output is none. A
-# different exit calls fail_case. It has no other side effects.
+# Input is the case name in $1 and the expected exit in $2. Output is
+# none on a match. A different exit writes the saved checker streams on
+# stderr, then calls fail_case. It reads $out_file and $err_file. It has
+# no other side effects.
 # It compares status with the expected exit.
 need_status() {
     if [ "$status" -ne "$2" ]; then
+        cat "$out_file" "$err_file" >&2
         fail_case "$1" "exit $status expected $2"
     fi
 }
 
 # Require text in the combined checker report.
-# Input is the case name and the text. Output is none. Missing text calls
-# fail_case. It has no other side effects.
+# Input is the case name in $1 and the text in $2. Output is none on a
+# match. Missing text writes the saved checker streams on stderr, then
+# calls fail_case. It reads $out_file and $err_file. It has no other
+# side effects.
 # It searches stdout and stderr.
 need_text() {
     if ! grep -F -q -- "$2" "$out_file" "$err_file"; then
+        cat "$out_file" "$err_file" >&2
         fail_case "$1" "missing $2"
     fi
 }
 
 # Require that text is absent from the combined checker report.
-# Input is the case name and the text. Output is none. Present text calls
-# fail_case. It has no other side effects.
+# Input is the case name in $1 and the text in $2. Output is none on a
+# match. Present text writes the saved checker streams on stderr, then
+# calls fail_case. It reads $out_file and $err_file. It has no other
+# side effects.
 # It searches stdout and stderr.
 need_absent() {
     if grep -F -q -- "$2" "$out_file" "$err_file"; then
+        cat "$out_file" "$err_file" >&2
         fail_case "$1" "unexpected $2"
     fi
 }
@@ -205,26 +216,30 @@ need_status deleted 0
 need_absent deleted Unreadable
 need_absent deleted two.txt
 
-# Renamed file with no final line ending. *Changed names the new path.
-write_text old.txt old
-run_git add old.txt
+# Renamed file with no final line ending. The source name is xxxkeep.txt,
+# whose unread porcelain slice is keep.txt. *Changed names the new path
+# and checks one file.
+write_text xxxkeep.txt old
+run_git add xxxkeep.txt
 run_git commit -m old
-run_git mv old.txt new.txt
+run_git mv xxxkeep.txt new.txt
 run_checker '*Changed'
 need_status renamed 1
 need_text renamed new.txt
+need_text renamed 'Checked 1'
 need_absent renamed Unreadable
 
 # Copied file with no final line ending. Git status must report a copy.
 # The source text is long enough for git copy detection. The source is
-# modified, and that change is staged with the copy.
+# modified, left without a final line ending, and that change is staged
+# with the copy. *Changed names both source.txt and copied.txt.
 run_git config status.renames copies
 # copy_text is the source text, long enough for git copy detection.
 copy_text=abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz
 write_text source.txt "$copy_text"$'\n'
 run_git add source.txt
 run_git commit -m source
-write_text source.txt "$copy_text"$'changed\n'
+write_text source.txt "$copy_text"changed
 write_text copied.txt "$copy_text"changed
 run_git add source.txt copied.txt
 # copy_status is the porcelain status of the temporary checkout.
@@ -243,6 +258,7 @@ esac
 run_checker '*Changed'
 need_status copied 1
 need_text copied copied.txt
+need_text copied source.txt
 
 # Argument other than *All or *Changed.
 run_checker NOPE
