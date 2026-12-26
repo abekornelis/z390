@@ -229,21 +229,16 @@ collect_changed() {
 : > "$tmp/entries"
 : > "$tmp/paths"
 
-# scope is *All or *Changed. An omitted argument means *All.
+# Choose the scan named in the script overview. An omitted argument means
+# *All. Any other argument that is not *All or *Changed writes the usage
+# line and exits 8.
 scope='*All'
-if [ "$#" -eq 1 ]; then
-    case "$1" in
-        '*All'|'*Changed')
-            scope=$1
-            ;;
-        *)
-            echo "checktextfiles: usage: bash/checktextfiles [*All|*Changed]" >&2
-            exit 8
-            ;;
-    esac
-elif [ "$#" -gt 1 ]; then
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != '*All' ] && [ "$1" != '*Changed' ]; }; then
     echo "checktextfiles: usage: bash/checktextfiles [*All|*Changed]" >&2
     exit 8
+fi
+if [ "$#" -eq 1 ]; then
+    scope=$1
 fi
 
 if [ "$scope" = '*Changed' ]; then

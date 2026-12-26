@@ -24,9 +24,10 @@ fail() {
 # Input is the gh command words in $@. Output is none. On success it sets
 # GH_OUT to gh's stdout. On failure it writes z390-findings-manager: on
 # stderr, copies gh's stdout and stderr there, and exits 8.
-# Locals are out_file, the stdout capture path; err_file, the stderr
-# capture path; rc, gh's exit status; and quoted, the command words for
-# the failure line. out_file and err_file are temporary files, removed
+# It reads gh and its streams. A create or edit command changes that pull
+# request. Locals are out_file, the stdout capture path; err_file, the
+# stderr capture path; rc, gh's exit status; and quoted, the command words
+# for the failure line. out_file and err_file are temporary files, removed
 # before return.
 # It runs the command, and on a zero exit copies stdout into GH_OUT.
 run_gh() {

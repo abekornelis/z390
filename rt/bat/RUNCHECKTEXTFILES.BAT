@@ -64,7 +64,7 @@ if not "%status%"=="0" (
     type "%cap%\checker.err"
     goto error
 )
-call :needtext clean "Checked 0" || goto error
+call :needtext clean "Checked 0" present || goto error
 
 rem One changed good text file.
 > "%work%\keep.txt" echo changed
@@ -74,7 +74,7 @@ if not "%status%"=="0" (
     type "%cap%\checker.err"
     goto error
 )
-call :needtext one "Checked 1" || goto error
+call :needtext one "Checked 1" present || goto error
 
 rem More than one changed good text file.
 > "%work%\keep.txt" echo keep
@@ -89,7 +89,7 @@ if not "%status%"=="0" (
     type "%cap%\checker.err"
     goto error
 )
-call :needtext more "Checked 2" || goto error
+call :needtext more "Checked 2" present || goto error
 
 rem Unchanged tracked file with no final line ending.
 > "%work%\keep.txt" echo keep
@@ -103,14 +103,14 @@ if not "%status%"=="0" (
     type "%cap%\checker.err"
     goto error
 )
-call :needabsent unchanged noeol.txt || goto error
+call :needtext unchanged noeol.txt absent || goto error
 call :checker "*All" || goto error
 if not "%status%"=="1" (
     type "%cap%\checker.out"
     type "%cap%\checker.err"
     goto error
 )
-call :needtext unchanged-all noeol.txt || goto error
+call :needtext unchanged-all noeol.txt present || goto error
 
 rem Changed file with no final line ending.
 <nul set /p "=keep"> "%work%\keep.txt"
@@ -120,7 +120,7 @@ if not "%status%"=="1" (
     type "%cap%\checker.err"
     goto error
 )
-call :needtext changed keep.txt || goto error
+call :needtext changed keep.txt present || goto error
 
 rem Untracked file with no final line ending. Restore keep.txt to the
 rem committed text first so *Changed names only the untracked file.
@@ -132,7 +132,7 @@ if not "%status%"=="1" (
     type "%cap%\checker.err"
     goto error
 )
-call :needtext untracked fresh.txt || goto error
+call :needtext untracked fresh.txt present || goto error
 
 rem Deleted tracked path is not unreadable.
 del /q "%work%\fresh.txt" || goto error
@@ -143,8 +143,8 @@ if not "%status%"=="0" (
     type "%cap%\checker.err"
     goto error
 )
-call :needabsent deleted Unreadable || goto error
-call :needabsent deleted two.txt || goto error
+call :needtext deleted Unreadable absent || goto error
+call :needtext deleted two.txt absent || goto error
 
 rem Renamed file with no final line ending. The source name is xxxkeep.txt,
 rem whose unread porcelain slice is keep.txt. *Changed names the new path
@@ -159,9 +159,9 @@ if not "%status%"=="1" (
     type "%cap%\checker.err"
     goto error
 )
-call :needtext renamed new.txt || goto error
-call :needtext renamed "Checked 1" || goto error
-call :needabsent renamed Unreadable || goto error
+call :needtext renamed new.txt present || goto error
+call :needtext renamed "Checked 1" present || goto error
+call :needtext renamed Unreadable absent || goto error
 
 rem Copied file with no final line ending. Git status must report a copy.
 rem The source text is long enough for git copy detection. The source is
@@ -192,8 +192,8 @@ if not "%status%"=="1" (
     type "%cap%\checker.err"
     goto error
 )
-call :needtext copied copied.txt || goto error
-call :needtext copied source.txt || goto error
+call :needtext copied copied.txt present || goto error
+call :needtext copied source.txt present || goto error
 
 rem Argument other than *All or *Changed.
 call :checker NOPE || goto error
@@ -202,7 +202,7 @@ if not "%status%"=="8" (
     type "%cap%\checker.err"
     goto error
 )
-call :needtext bad "usage:" || goto error
+call :needtext bad "usage:" present || goto error
 
 rem -- all checks passed without issue
 set z_ReturnCode=0
@@ -258,38 +258,38 @@ rem It starts the checker, stores the exit in status, and returns 0.
 set status=%ERRORLEVEL%
 exit /b 0
 
-rem Require text in the combined checker report.
-rem Input is the case name in %1 and the text in %2. Output is none on a
-rem match. Missing text writes the saved checker streams on stdout, then
-rem writes RUNCHECKTEXTFILES, sets status to 8, and returns 8.
+rem Require text in the combined checker report, or require that it is absent.
+rem Input is the case name in %1, the text in %2, and the requirement in %3.
+rem %3 is present when the text must appear, or absent when the text must
+rem not appear. Output is none on a match. A mismatch writes the saved
+rem checker streams on stdout, then writes RUNCHECKTEXTFILES, sets status
+rem to 8, and returns 8.
 rem It reads checker.out and checker.err under cap. It has no other side
 rem effects.
-rem It searches those captures and returns 0 when the text is present.
+rem It searches those captures, then applies the present or absent test.
 :needtext
 findstr /c:"%~2" "%cap%\checker.out" "%cap%\checker.err" >nul
-if errorlevel 1 (
-    type "%cap%\checker.out"
-    type "%cap%\checker.err"
-    echo RUNCHECKTEXTFILES ERROR: %~1 missing %~2
-    set status=8
-    exit /b 8
+rem need_hit is 0 when the text is present, and nonzero when it is absent.
+set need_hit=%ERRORLEVEL%
+rem present keeps the missing-text failure.
+if /I "%~3"=="present" (
+    if not "%need_hit%"=="0" (
+        type "%cap%\checker.out"
+        type "%cap%\checker.err"
+        echo RUNCHECKTEXTFILES ERROR: %~1 missing %~2
+        set status=8
+        exit /b 8
+    )
+    exit /b 0
 )
-exit /b 0
-
-rem Require that text is absent from the combined checker report.
-rem Input is the case name in %1 and the text in %2. Output is none on a
-rem match. Present text writes the saved checker streams on stdout, then
-rem writes RUNCHECKTEXTFILES, sets status to 8, and returns 8.
-rem It reads checker.out and checker.err under cap. It has no other side
-rem effects.
-rem It searches those captures and returns 0 when the text is absent.
-:needabsent
-findstr /c:"%~2" "%cap%\checker.out" "%cap%\checker.err" >nul
-if not errorlevel 1 (
-    type "%cap%\checker.out"
-    type "%cap%\checker.err"
-    echo RUNCHECKTEXTFILES ERROR: %~1 unexpected %~2
-    set status=8
-    exit /b 8
+rem absent fails when the text is present.
+if /I "%~3"=="absent" (
+    if "%need_hit%"=="0" (
+        type "%cap%\checker.out"
+        type "%cap%\checker.err"
+        echo RUNCHECKTEXTFILES ERROR: %~1 unexpected %~2
+        set status=8
+        exit /b 8
+    )
 )
 exit /b 0

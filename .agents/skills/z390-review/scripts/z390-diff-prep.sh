@@ -133,7 +133,8 @@ classify() {
 # AfterDiff, AfterOld, InFile, or InHunk.
 # A diff header waits for the --- line. A +++ line after --- opens a file.
 # A later +++ line is content. A hunk header records the new-file range.
-# Added, deleted, and context lines advance the new-file line number.
+# An added line and a context line advance the new-file line number. A
+# deleted line is stored at the current new_line and does not increment it.
 parse_diff() {
   local line path hdr plus start count slot=-1 in_hunk=0 new_line=0 current_hunk=-1
   local dropped=0 state=BetweenFiles

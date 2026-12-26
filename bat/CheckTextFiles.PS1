@@ -508,16 +508,15 @@ if (-not (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
     exit 2
 }
 
-# scope is *All or *Changed. An omitted argument means *All.
+# Choose the scan named in the script overview. An omitted argument means
+# *All. Any other argument that is not *All or *Changed writes the usage
+# line and exits 8.
 $scope = '*All'
-if ($null -ne $Arg -and $Arg.Count -eq 1) {
-    if ($Arg[0] -eq '*All' -or $Arg[0] -eq '*Changed') {
-        $scope = $Arg[0]
-    } else {
-        Write-Err 'CheckTextFiles.PS1: usage: powershell -NoProfile -File bat\CheckTextFiles.PS1 [*All|*Changed]'
-        exit 8
-    }
-} elseif ($null -ne $Arg -and $Arg.Count -gt 1) {
+if ($null -eq $Arg -or $Arg.Count -eq 0) {
+    $scope = '*All'
+} elseif ($Arg.Count -eq 1 -and ($Arg[0] -eq '*All' -or $Arg[0] -eq '*Changed')) {
+    $scope = $Arg[0]
+} else {
     Write-Err 'CheckTextFiles.PS1: usage: powershell -NoProfile -File bat\CheckTextFiles.PS1 [*All|*Changed]'
     exit 8
 }

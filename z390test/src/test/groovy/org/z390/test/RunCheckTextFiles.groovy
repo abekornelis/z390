@@ -297,15 +297,16 @@ class RunCheckTextFiles extends z390Test {
     // Run the checker that this operating system uses.
     // Input is work, the temporary checkout, and arg, the checker argument.
     // Output is the checker exit and streams. It reads os. On Windows it
-    // reads PATH, and it may read the Windows PowerShell path, through
-    // commandPath. It starts the checker in work through runCommand, which
-    // removes GIT_DIR and GIT_WORK_TREE from the child and reads the
-    // child's streams and exit. It has no other side effects.
-    // On Windows it starts powershell, then pwsh, with -NoProfile -File.
+    // reads PATH through commandPath. It starts the checker in work through
+    // runCommand, which removes GIT_DIR and GIT_WORK_TREE from the child
+    // and reads the child's streams and exit. It has no other side effects.
+    // On Windows it starts powershell, then pwsh, with -NoProfile -File,
+    // using the absolute path that PATH lookup returned.
     // On any other system it starts bash/checktextfiles.
     def runChecker(Path work, String arg) {
         if (os.startsWith('Windows')) {
-            // host is powershell.exe, or pwsh when powershell is absent.
+            // host is the absolute path of powershell.exe, or of pwsh when
+            // powershell is absent from PATH.
             String host = commandPath('powershell.exe')
             if (host == null) {
                 host = commandPath('pwsh')
@@ -317,11 +318,10 @@ class RunCheckTextFiles extends z390Test {
     }
 
     // Find an executable on PATH.
-    // Input is name, the executable file name. Output is the absolute path,
-    // or null when it is absent. It reads PATH, and for powershell.exe it
-    // may read the Windows PowerShell path. It has no other side effects.
-    // It tests each PATH directory, then that system path, and returns the
-    // first existing file.
+    // Input is name, the executable file name. Output is the absolute path
+    // of that name, or null when PATH does not hold it. It reads PATH.
+    // It has no other side effects.
+    // It tests each PATH directory and returns the first existing file.
     String commandPath(String name) {
         // path is the PATH value. part is one PATH directory.
         String path = System.getenv('PATH')
@@ -333,13 +333,6 @@ class RunCheckTextFiles extends z390Test {
             File candidate = new File(part, name)
             if (candidate.isFile()) {
                 return candidate.getAbsolutePath()
-            }
-        }
-        if (name == 'powershell.exe') {
-            // system is the Windows PowerShell path used when PATH has none.
-            File system = new File('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')
-            if (system.isFile()) {
-                return system.getAbsolutePath()
             }
         }
         return null

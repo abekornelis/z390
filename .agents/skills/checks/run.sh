@@ -37,8 +37,7 @@ work=$(mktemp -d)
 # Remove the work directory and keep the exit status.
 # Input is none. Output is none. It removes work. It has no other side effects.
 # status is the exit code the trap saves before it removes the work directory.
-# A last command that returns success here drops a nonzero exit status.
-# It saves the status, removes work, and returns that status.
+# It saves the status, removes work, and leaves that status as the script exit.
 trap 'status=$?; rm -rf "$work"; [ "$status" -eq 0 ]' EXIT
 # How many cases failed, and how many cases were seen.
 fails=0
