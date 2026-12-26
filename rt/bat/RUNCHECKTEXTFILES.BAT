@@ -29,7 +29,7 @@ rem work is the temporary checkout. cap holds the checker captures outside
 rem that checkout. host is powershell.exe, or pwsh when powershell.exe is
 rem absent. status is the last checker or git exit. z_ReturnCode is the
 rem runner's return code.
-set work=%TEMP%\z390-checktext-%RANDOM%%RANDOM%
+set "work=%TEMP%\z390-checktext-%RANDOM%%RANDOM%"
 set cap=%work%-cap
 set host=
 where powershell.exe >nul 2>&1 && set host=powershell.exe

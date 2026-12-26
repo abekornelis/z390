@@ -201,7 +201,11 @@ function Convert-GitText([byte[]]$Data) {
 # failure or a nonzero git exit writes CheckTextFiles.PS1: and exits 8.
 # It starts git in Repo and reads that process. It has no other side effects.
 # psi is the process start info. proc is the git process. errText is git's
-# stderr text used in a failure message. It drops GIT_DIR and GIT_WORK_TREE
+# stderr text used in a failure message. quoted is the list of quoted git
+# arguments. It quotes each of -c, core.attributesFile=, and each GitArgs
+# value, wraps each argument in double quotes, writes a double quote inside
+# an argument as \", and joins those quoted arguments with spaces.
+# ArgumentList is not used. It drops GIT_DIR and GIT_WORK_TREE
 # from the child, ignores system attributes, disables the credential prompt,
 # and blanks core.attributesFile. It copies both streams before writing stdin
 # so a large path list cannot deadlock the child.
@@ -214,7 +218,13 @@ function Invoke-GitRaw {
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'git'
-    $psi.Arguments = ((@('-c', 'core.attributesFile=') + $GitArgs) -join ' ')
+    # Quote each git argument, then join those arguments for ProcessStartInfo.
+    # quoted holds each git argument after it is wrapped in double quotes.
+    $quoted = foreach ($arg in (@('-c', 'core.attributesFile=') + $GitArgs)) {
+        # arg is one git argument before quoting.
+        '"' + ($arg -replace '"', '\"') + '"'
+    }
+    $psi.Arguments = ($quoted -join ' ')
     $psi.WorkingDirectory = $Repo
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true

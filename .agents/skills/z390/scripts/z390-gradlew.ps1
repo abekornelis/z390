@@ -230,6 +230,17 @@ if ($testsSet) {
 $hadHome = Test-Path Env:GRADLE_USER_HOME
 $savedHome = $env:GRADLE_USER_HOME
 $gradleExit = 8
+# Start the unpacked Gradle, then restore the caller environment.
+# Inputs are chosenHome, the Gradle user home chosen for this run;
+# testDir, the z390test directory; startScript, the unpacked gradle.bat;
+# gradleArgs, test plus optional --tests and the pattern; hadHome, true
+# when the caller had GRADLE_USER_HOME; and savedHome, that caller value.
+# Output is gradleExit, the unpacked Gradle exit. Side effects are setting
+# GRADLE_USER_HOME, changing to z390test, starting the unpacked Gradle,
+# restoring or removing GRADLE_USER_HOME, and restoring the caller
+# directory.
+# It sets the chosen home, changes to z390test, starts Gradle, records
+# the exit, then restores the home and the caller directory.
 try {
     $env:GRADLE_USER_HOME = $chosenHome
     Set-Location -LiteralPath $testDir

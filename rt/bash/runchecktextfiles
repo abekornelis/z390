@@ -83,29 +83,26 @@ need_status() {
     fi
 }
 
-# Require text in the combined checker report.
-# Input is the case name in $1 and the text in $2. Output is none on a
-# match. Missing text writes the saved checker streams on stderr, then
-# calls fail_case. It reads $out_file and $err_file. It has no other
-# side effects.
-# It searches stdout and stderr.
+# Require text in the combined checker report, or require that it is absent.
+# Input is the case name in $1, the text in $2, and the requirement in $3.
+# $3 is present when the text must appear, or absent when the text must
+# not appear. Output is none on a match. A mismatch writes the saved
+# checker streams on stderr, then calls fail_case. It reads $out_file and
+# $err_file. It has no other side effects.
+# It searches stdout and stderr, then applies the present or absent test.
 need_text() {
-    if ! grep -F -q -- "$2" "$out_file" "$err_file"; then
-        cat "$out_file" "$err_file" >&2
-        fail_case "$1" "missing $2"
-    fi
-}
-
-# Require that text is absent from the combined checker report.
-# Input is the case name in $1 and the text in $2. Output is none on a
-# match. Present text writes the saved checker streams on stderr, then
-# calls fail_case. It reads $out_file and $err_file. It has no other
-# side effects.
-# It searches stdout and stderr.
-need_absent() {
-    if grep -F -q -- "$2" "$out_file" "$err_file"; then
-        cat "$out_file" "$err_file" >&2
-        fail_case "$1" "unexpected $2"
+    # present keeps the missing-text failure.
+    if [ "$3" = present ]; then
+        if ! grep -F -q -- "$2" "$out_file" "$err_file"; then
+            cat "$out_file" "$err_file" >&2
+            fail_case "$1" "missing $2"
+        fi
+    # absent fails when the text is present.
+    elif [ "$3" = absent ]; then
+        if grep -F -q -- "$2" "$out_file" "$err_file"; then
+            cat "$out_file" "$err_file" >&2
+            fail_case "$1" "unexpected $2"
+        fi
     fi
 }
 
@@ -162,13 +159,13 @@ run_git commit -m baseline
 # Clean committed tree. *Changed checks nothing.
 run_checker '*Changed'
 need_status clean 0
-need_text clean 'Checked 0'
+need_text clean 'Checked 0' present
 
 # One changed good text file.
 write_text keep.txt $'changed\n'
 run_checker '*Changed'
 need_status one 0
-need_text one 'Checked 1'
+need_text one 'Checked 1' present
 
 # More than one changed good text file.
 write_text keep.txt $'keep\n'
@@ -179,7 +176,7 @@ write_text keep.txt $'keep-changed\n'
 write_text two.txt $'two-changed\n'
 run_checker '*Changed'
 need_status more 0
-need_text more 'Checked 2'
+need_text more 'Checked 2' present
 
 # Unchanged tracked file with no final line ending.
 write_text keep.txt $'keep\n'
@@ -189,16 +186,16 @@ run_git add -A
 run_git commit -m noeol
 run_checker '*Changed'
 need_status unchanged 0
-need_absent unchanged noeol.txt
+need_text unchanged noeol.txt absent
 run_checker '*All'
 need_status unchanged-all 1
-need_text unchanged-all noeol.txt
+need_text unchanged-all noeol.txt present
 
 # Changed file with no final line ending.
 write_text keep.txt keep
 run_checker '*Changed'
 need_status changed 1
-need_text changed keep.txt
+need_text changed keep.txt present
 
 # Untracked file with no final line ending. Restore keep.txt to the
 # committed text first so *Changed names only the untracked file.
@@ -206,15 +203,15 @@ write_text keep.txt $'keep\n'
 write_text fresh.txt fresh
 run_checker '*Changed'
 need_status untracked 1
-need_text untracked fresh.txt
+need_text untracked fresh.txt present
 
 # Deleted tracked path is not unreadable.
 rm -f "$work/fresh.txt"
 rm -f "$work/two.txt"
 run_checker '*Changed'
 need_status deleted 0
-need_absent deleted Unreadable
-need_absent deleted two.txt
+need_text deleted Unreadable absent
+need_text deleted two.txt absent
 
 # Renamed file with no final line ending. The source name is xxxkeep.txt,
 # whose unread porcelain slice is keep.txt. *Changed names the new path
@@ -225,9 +222,9 @@ run_git commit -m old
 run_git mv xxxkeep.txt new.txt
 run_checker '*Changed'
 need_status renamed 1
-need_text renamed new.txt
-need_text renamed 'Checked 1'
-need_absent renamed Unreadable
+need_text renamed new.txt present
+need_text renamed 'Checked 1' present
+need_text renamed Unreadable absent
 
 # Copied file with no final line ending. Git status must report a copy.
 # The source text is long enough for git copy detection. The source is
@@ -257,12 +254,12 @@ case "$copy_status" in
 esac
 run_checker '*Changed'
 need_status copied 1
-need_text copied copied.txt
-need_text copied source.txt
+need_text copied copied.txt present
+need_text copied source.txt present
 
 # Argument other than *All or *Changed.
 run_checker NOPE
 need_status bad 8
-need_text bad 'usage:'
+need_text bad 'usage:' present
 
 exit 0
