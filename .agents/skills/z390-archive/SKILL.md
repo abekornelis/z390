@@ -9,7 +9,7 @@ description: >-
 
 # z390Archive
 
-This file lives in the z390 clone. The z390Archive repo is https://github.com/z390development/z390Archive. For z390 assembler, clone layout, and build context, use `.agents/skills/z390/SKILL.md`.
+This file lives in the z390 clone. The z390Archive repo is https://github.com/z390development/z390Archive. For z390 clone layout, use `.agents/ARCHITECTURE.md`. For z390 assembler and build context, use `.agents/skills/z390/SKILL.md`.
 
 `z390Archive` is a separate repository. Its role is historical and archived z390 material.
 

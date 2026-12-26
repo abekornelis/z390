@@ -10,7 +10,7 @@ description: >-
 
 # NIST COBOL 85 test suite
 
-This file lives in the z390 clone. The NIST repo for use with z390 is https://github.com/z390development/nistcobol85. For z390 assembler, zCobol, clone layout, and build context, use `.agents/skills/z390/SKILL.md`.
+This file lives in the z390 clone. The NIST repo for use with z390 is https://github.com/z390development/nistcobol85. For z390 clone layout, use `.agents/ARCHITECTURE.md`. For z390 assembler, zCobol, and build context, use `.agents/skills/z390/SKILL.md`.
 
 `newcob.val`, `doc`, `src`, `z390`, and `z390alt` are directories at the root of the nistcobol85 clone. `src` and `doc` in this z390 clone are different trees. Before reading or changing those directories, follow `.agents/skills/z390/SKILL.md`. Do not look for them in a z390 checkout.
 

@@ -4,7 +4,7 @@ Any change that changes described behaviour must be accompanied by a correspondi
 
 A new or moved page must be linked from the existing manual and from the site navigation. A newly published Javadoc root must have a site-menu entry. A path in that navigation must match the case of the directory it names.
 
-The page to update is the one the z390 skill's Documentation section names for that area. Doc prose follows `doc/contributing/contribute_docs.md`. A product name uses a lowercase `z` and capitalized `COBOL`, `VSAM`, `CICS`, or `SORT`. A tool or script name is lowercase.
+The page to update is the one `.agents/ARCHITECTURE.md` names for that area. Doc prose follows `doc/contributing/contribute_docs.md`. A product name uses a lowercase `z` and capitalized `COBOL`, `VSAM`, `CICS`, or `SORT`. A tool or script name is lowercase.
 
 A changed line in the doc folder that contains a word the Terminology section sets aside fails this lens. That includes a line the change adds, and a line the change edits and leaves the word on. A set-aside word on a line the change does not touch is left as it stands.
 
