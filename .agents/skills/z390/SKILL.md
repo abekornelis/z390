@@ -219,6 +219,8 @@ LLM suite rules are in `.agents/skills/z390-llm/SKILL.md`. Follow that file for 
 
 Product regression rules for the groovy suite, the bat and bash collections that duplicate that suite, and `.RT` files are in `.agents/skills/z390-rt/SKILL.md`. Follow that file for those rules.
 
+A skill that runs the groovy suite starts `z390-gradlew.sh` or `z390-gradlew.ps1` in `.agents/skills/z390/scripts`, chosen from `version.txt` as the flavour rule describes. An LLM-based skill does not call `z390test/gradlew` or `z390test/gradlew.bat`. The pair, the Gradle-home choice, and the no-download rule are in `.agents/skills/z390-llm/SKILL.md`.
+
 ## zCobol compile
 
 zCobol compile is in `.agents/skills/z390-cobol/SKILL.md`. Follow that file for those rules. The NIST suite stays in `.agents/skills/nist/SKILL.md`.

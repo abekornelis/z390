@@ -1,0 +1,9 @@
+name: bad-arg
+args: --nope
+exit: 8
+stderr-contains: z390-gradlew:
+
+name: tests-no-value
+args: --tests
+exit: 8
+stderr-contains: z390-gradlew:

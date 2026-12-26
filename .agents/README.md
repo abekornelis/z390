@@ -35,6 +35,7 @@ A step that can be scripted is a script. The model does the work that cannot be 
 | `z390-diff-prep.sh`, `z390-diff-prep.ps1` | `skills/z390-review/scripts` |
 | `z390-skill-size.sh`, `z390-skill-size.ps1` | `skills/z390-review/scripts` |
 | `z390-change-list.sh`, `z390-change-list.ps1` | `skills/z390-build/scripts` |
+| `z390-gradlew.sh`, `z390-gradlew.ps1` | `skills/z390/scripts` |
 
 Inspect `version.txt` in the clone. When that line ends with CRLF, run the Windows version of the script: the PowerShell file when the Windows member is PowerShell, or the `.BAT` file when the Windows member is a `.BAT`. When that line ends with LF, run the bash version. When the line ends with neither CRLF nor LF, or `version.txt` cannot be read, fail and do not choose a flavour. Start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. Invoke a selected `.BAT` file itself. Start the bash script with `bash`. When the chosen interpreter or the chosen `.BAT` cannot be started, fail. Do not try the other flavour. A failed script does not imply that the other flavour should be tried. Once the script has started, its result stands.
 

@@ -32,6 +32,10 @@ A skill that generates a script writes that script to `build/` in the clone. Whe
 
 For an LLM-based tool, a deterministic script is preferred when the step can be scripted. The model does only the work that cannot reasonably be scripted.
 
+`z390test/gradlew` and `z390test/gradlew.bat` start the groovy suite for z390 product logic testing. An LLM-based skill does not call that pair. A skill that runs the groovy suite starts `z390-gradlew.sh` or `z390-gradlew.ps1` in `.agents/skills/z390/scripts`, chosen from `version.txt` as the flavour rule describes.
+
+When a skill runs the groovy suite, `z390-gradlew` starts the unpacked Gradle from the chosen Gradle user home. When the unpacked distribution is absent from the Gradle user home in use, `z390-gradlew` writes `z390-gradlew:` and exits 8, and does not download.
+
 ## LLM suite
 
 The suite is implemented alongside the scripts. One runner pair serves every such script: `.agents/skills/checks/run.sh` and `.agents/skills/checks/run.ps1`. They stay the runner pair. Each script has one `checks` directory. The runner takes that directory. A new deterministic script has a bash file and a PowerShell file. Its cases go in that skill's `checks` directory. A new script adds cases. It does not add a runner. `runchecks.sh` and `runchecks.ps1` are the umbrella that runs every checks directory and have no cases of their own.
