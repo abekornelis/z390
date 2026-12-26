@@ -22,8 +22,7 @@ class RunCheckTextFiles extends z390Test {
     // *Changed to check nothing.
     // Input is none. Output is none. A wrong exit or a missing Checked 0
     // fails the test. It creates and removes a temporary checkout.
-    // It builds the checkout, applies the case change, runs the checker,
-    // and asserts the result.
+    // It builds the checkout, runs the checker, and asserts the result.
     @Test
     void test_cleanChanged() {
         // work is the temporary checkout for this case.
@@ -84,8 +83,7 @@ class RunCheckTextFiles extends z390Test {
     // Input is none. Output is none. *Changed must exit 0 and omit that
     // path. *All must exit 1 and name that path. It creates and removes a
     // temporary checkout.
-    // It builds the checkout, applies the case change, runs the checker,
-    // and asserts the result.
+    // It builds the checkout, runs *Changed and *All, and asserts the result.
     @Test
     void test_unchangedMissingEol() {
         // work is the temporary checkout for this case.
@@ -168,8 +166,7 @@ class RunCheckTextFiles extends z390Test {
     // Pass an argument other than *All or *Changed.
     // Input is none. Output is none. The checker must exit 8 and write the
     // usage line. It creates and removes a temporary checkout.
-    // It builds the checkout, applies the case change, runs the checker,
-    // and asserts the result.
+    // It builds the checkout, runs the checker, and asserts the result.
     @Test
     void test_badArgument() {
         // work is the temporary checkout for this case.

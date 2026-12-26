@@ -9,7 +9,7 @@ exit: 8
 stderr-contains: z390-change-list: .agents/skills/z390-build/checks/files/missing.binary.status: cannot be read
 
 name: empty-change
-args: --body-file .agents/skills/z390-build/checks/files/empty.binary.status
+body: empty.binary.status
 exit: 0
 stdout:
 

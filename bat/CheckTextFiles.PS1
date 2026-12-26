@@ -28,6 +28,9 @@
 #   powershell -NoProfile -File bat\CheckTextFiles.PS1 [*All|*Changed]
 #
 # Exit 0 when nothing was reported, 1 when a control byte, a missing line ending, or an unreadable path was reported, 2 when this directory is not a checkout with .gitattributes, 8 when an argument is not *All or *Changed or when a git failure was reported.
+#
+# Side effects: this script reads git and the working tree. It does not
+# change directory and does not create a temporary directory.
 
 [CmdletBinding()]
 param(
@@ -511,6 +514,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
 # Choose the scan named in the script overview. An omitted argument means
 # *All. Any other argument that is not *All or *Changed writes the usage
 # line and exits 8.
+# scope is the scan this run uses: *All or *Changed.
 $scope = '*All'
 if ($null -eq $Arg -or $Arg.Count -eq 0) {
     $scope = '*All'

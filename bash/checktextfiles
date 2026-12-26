@@ -32,6 +32,10 @@
 #
 # Requires bash 3.2 or newer, plus git, od, awk, and sort. od reads every
 # byte, including NUL, which line-oriented tools would skip.
+#
+# Side effects: this script changes into the checkout, creates and removes
+# a temporary directory, reads git and the working tree, and restores the
+# caller directory.
 
 export LC_ALL=C
 set -u
@@ -232,6 +236,7 @@ collect_changed() {
 # Choose the scan named in the script overview. An omitted argument means
 # *All. Any other argument that is not *All or *Changed writes the usage
 # line and exits 8.
+# scope is the scan this run uses: *All or *Changed.
 scope='*All'
 if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != '*All' ] && [ "$1" != '*Changed' ]; }; then
     echo "checktextfiles: usage: bash/checktextfiles [*All|*Changed]" >&2

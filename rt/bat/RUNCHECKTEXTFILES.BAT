@@ -208,7 +208,7 @@ rem -- all checks passed without issue
 set z_ReturnCode=0
 goto return
 
-rem Report a failed case and set the return code.
+rem Report a failed case, or a failed mkdir, copy, or del, and set the return code.
 rem Input is status, the last checker or git exit, or ERRORLEVEL when
 rem status is unset. Output is the error line. z_ReturnCode is 8. It sets
 rem status when status is unset, and it sets z_ReturnCode. After the error
