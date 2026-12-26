@@ -282,8 +282,9 @@ expect_ch() {
 # accept calls unsupported. Both exit 8. oct and decoded are assigned here
 # and remain after the routine ends.
 # Locals are c, one character; esc, the escape letter; hex, the four hex
-# digits of a \u escape; and code, that escape's value. oct and decoded
-# hold one \u escape and remain after the routine ends.
+# digits of a \u escape; and code, that escape's value or an ordinary
+# character's code. oct and decoded hold one \u escape and remain after
+# the routine ends.
 # It requires the opening quote, then copies characters and decodes escapes
 # until the closing quote.
 parse_string() {

@@ -85,6 +85,7 @@ test_dir=$clone_root/z390test
 # is the name before '='. value is the text after '='.
 # It reads the file and prints the matching value.
 read_wrapper_property() {
+  local want line key value
   want=$1
   while IFS= read -r line || [ -n "$line" ]; do
     line=${line%$'\r'}
@@ -136,6 +137,7 @@ esac
 # hash is one hash directory. candidate is one gradle path.
 # It walks the hash directories and prints the first matching start script.
 find_gradle() {
+  local home base hash_list hash candidate
   home=$1
   base=$home/wrapper/dists/$dist_name
   [ -d "$base" ] || return 0
